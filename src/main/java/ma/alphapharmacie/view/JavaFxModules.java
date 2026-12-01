@@ -1418,7 +1418,8 @@ public final class JavaFxModules {
         String message = detail == null ? null : detail.getMessage();
         String lower = message == null ? "" : message.toLowerCase(java.util.Locale.ROOT);
         if (detail instanceof java.sql.SQLException sql) {
-            if (sql.getErrorCode() == 1062 || "23000".equals(sql.getSQLState())) {
+            if (sql.getErrorCode() == 1062 || ("23000".equals(sql.getSQLState())
+                    && lower.contains("duplicate"))) {
                 message = "Un élément identique existe déjà. Vérifie le nom saisi ou sélectionne la fiche existante.";
             } else if (sql.getSQLState() != null && sql.getSQLState().startsWith("08")) {
                 message = "La connexion à la base de données a été interrompue. Vérifie MySQL puis réessaie.";
@@ -1629,6 +1630,7 @@ public final class JavaFxModules {
         private void setOptions(List<T> options) {
             this.options = options == null ? List.of() : List.copyOf(options);
             filtrer(search.getText());
+            onSearchTextChanged.accept(search.getText());
         }
         private void setOnChanged(Consumer<T> listener) { onChanged = listener == null ? ignored -> { } : listener; }
         private void setOnSearchTextChanged(Consumer<String> listener) {
