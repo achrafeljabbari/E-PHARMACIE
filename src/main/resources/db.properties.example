@@ -1,0 +1,4 @@
+# Copier ce fichier vers db.properties puis adapter les valeurs localement.
+db.url=jdbc:mysql://localhost:3306/alpha_pharmacie?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Africa/Casablanca&characterEncoding=UTF-8
+db.username=root
+db.password=

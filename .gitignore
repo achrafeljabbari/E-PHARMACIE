@@ -1,0 +1,6 @@
+/target/
+/tmp/
+/src/main/resources/db.properties
+/.idea/
+/.vscode/
+*.log
