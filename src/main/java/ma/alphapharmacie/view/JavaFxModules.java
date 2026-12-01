@@ -189,10 +189,10 @@ public final class JavaFxModules {
         HBox expiryAndType = new HBox(12, champVente("Date d’expiration", expiry), champVente("Type", type));
         HBox.setHgrow(expiryAndType.getChildren().get(0), Priority.ALWAYS);
         HBox.setHgrow(expiryAndType.getChildren().get(1), Priority.ALWAYS);
-        form.add(expiryAndType, 0, 4, 2, 1); GridPane.setHgrow(expiryAndType, Priority.ALWAYS);
-        row(form, 5, "Catégories", categories);
+        form.add(expiryAndType, 0, 2, 2, 1); GridPane.setHgrow(expiryAndType, Priority.ALWAYS);
+        rowFull(form, 3, "Catégories", categories);
         Label categoryHint = muted("Sépare plusieurs catégories par une virgule, par exemple : Antalgique, Adulte.");
-        form.add(categoryHint, 0, 6, 2, 1);
+        form.add(categoryHint, 0, 4, 2, 1);
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().getButtonTypes().setAll(ButtonType.OK, ButtonType.CANCEL);
         dialog.setResultConverter(button -> button == ButtonType.OK ? button : null);
@@ -356,8 +356,6 @@ public final class JavaFxModules {
     }
 
     private void editerAppro(OptionsAppro options, Runnable reload, Label status) {
-        Dialog<ButtonType> dialog = dialog("Nouvel approvisionnement");
-        dialog.setResizable(true);
         SelecteurRecherche<Fournisseur> supplier = new SelecteurRecherche<>("Rechercher un fournisseur…",
                 options.fournisseurs(), Fournisseur::nom,
                 f -> f.nom() + " " + safe(f.telephone()) + " " + safe(f.email()));
@@ -367,6 +365,12 @@ public final class JavaFxModules {
         Label total = new Label("Total estimé : 0,00 DH"); total.getStyleClass().add("sale-total");
         Label hint = muted("Choisis un fournisseur, puis cherche dans le catalogue. Si le nom n’existe pas, crée sa fiche dans cette commande.");
         hint.setWrapText(true);
+        Label formStatus = new Label(); formStatus.getStyleClass().add("form-feedback");
+        formStatus.setVisible(false); formStatus.setManaged(false);
+        formStatus.textProperty().addListener((obs, oldText, newText) -> {
+            boolean visible = newText != null && !newText.isBlank();
+            formStatus.setVisible(visible); formStatus.setManaged(visible);
+        });
         Runnable refreshTotal = () -> {
             BigDecimal sum = BigDecimal.ZERO;
             for (LigneSaisieAppro row : rows) {
@@ -386,7 +390,7 @@ public final class JavaFxModules {
         lineScroll.setFitToWidth(true); lineScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         lineScroll.setPrefViewportHeight(205); lineScroll.setMinHeight(130);
         lineScroll.getStyleClass().add("sale-lines-scroll");
-        addLine[0] = () -> ajouterLigneAppro(rows, lineList, supplier, refreshTotal, addLine, status);
+        addLine[0] = () -> ajouterLigneAppro(rows, lineList, supplier, refreshTotal, addLine, formStatus);
         supplier.setOnChanged(selected -> {
             long request = supplierRequest.incrementAndGet();
             for (LigneSaisieAppro row : rows) { row.product.clear(); row.product.setOptions(List.of()); }
@@ -395,47 +399,75 @@ public final class JavaFxModules {
                 if (request != supplierRequest.get() || supplier.getValue() == null
                         || supplier.getValue().id() != selected.id()) return;
                 rows.forEach(row -> row.product.setOptions(medicines));
-                if (medicines.isEmpty()) setStatus(status, "Le catalogue est vide. Tu peux créer une fiche médicament pendant la commande.", false);
-            }, error -> erreur(status, error));
+                if (medicines.isEmpty()) setStatus(formStatus, "Le catalogue est vide. Tu peux créer une fiche médicament pendant la commande.", false);
+            }, error -> erreur(formStatus, error));
         });
         addLine[0].run();
-        GridPane form = formGrid();
-        row(form, 0, "Fournisseur", supplier.node());
-        form.add(lineHeader, 0, 1, 2, 1); form.add(lineScroll, 0, 2, 2, 1);
-        form.add(hint, 0, 3, 2, 1); form.add(total, 0, 4, 2, 1);
-        GridPane.setHgrow(lineScroll, Priority.ALWAYS); GridPane.setVgrow(lineScroll, Priority.ALWAYS);
-        dialog.getDialogPane().setContent(form);
-        dialog.getDialogPane().setMinWidth(820);
-        dialog.getDialogPane().setPrefSize(910, 590);
-        dialog.getDialogPane().getButtonTypes().setAll(ButtonType.OK, ButtonType.CANCEL);
-        if (dialog.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
-        Fournisseur f = supplier.getValue();
-        if (f == null) { setStatus(status, "Recherche et sélectionne un fournisseur.", true); return; }
-        List<LigneApprovisionnement> lines = new ArrayList<>();
-        for (LigneSaisieAppro row : rows) {
-            boolean newMedicine = row.newMedicineName != null;
-            if (!newMedicine && row.product.getValue() == null && (row.quantity.getText().isBlank() || "1".equals(row.quantity.getText().trim()))
-                    && row.cost.getText().isBlank()) continue;
-            Integer qty = quantiteValide(row.quantity.getText());
-            BigDecimal cost = decimalValide(row.cost.getText());
-            if ((!newMedicine && row.product.getValue() == null) || qty == null || cost == null) {
-                setStatus(status, "Ligne " + row.number.getText() + " : sélectionne ou crée le médicament, puis indique une quantité entière positive et un coût valide.", true); return;
+        VBox supplierCard = new VBox(7, champVente("Fournisseur", supplier.node()));
+        supplierCard.getStyleClass().add("form-section-card"); supplierCard.setPadding(new Insets(16));
+        Button back = boutonRetour("Retour aux approvisionnements");
+        back.setOnAction(event -> moduleLayer.getChildren().setAll(moduleHome));
+        Button cancel = secondary("Annuler");
+        cancel.setOnAction(event -> moduleLayer.getChildren().setAll(moduleHome));
+        Button save = primaryAvecIcone("Enregistrer l’approvisionnement", Icones.SAUVEGARDER);
+        HBox actions = new HBox(10, growingRegion(), cancel, save);
+        actions.setAlignment(Pos.CENTER_RIGHT);
+        BorderPane form = new BorderPane();
+        form.getStyleClass().addAll("sale-form", "approvisionnement-form");
+        form.setPadding(new Insets(16));
+        VBox header = new VBox(12, supplierCard, lineHeader, formStatus);
+        form.setTop(header);
+        form.setCenter(lineScroll);
+        VBox bottom = new VBox(10, hint, total, actions);
+        bottom.getStyleClass().add("form-bottom-actions");
+        form.setBottom(bottom);
+        BorderPane.setMargin(lineScroll, new Insets(8, 0, 12, 0));
+        VBox page = new VBox(15, new HBox(12, back, sectionTitle("Nouvel approvisionnement")), form);
+        page.getStyleClass().add("module-page"); page.setPadding(new Insets(8, 2, 24, 2));
+        VBox.setVgrow(form, Priority.ALWAYS);
+        moduleLayer.getChildren().setAll(page);
+
+        save.setOnAction(event -> {
+            Fournisseur selectedSupplier = supplier.getValue();
+            if (selectedSupplier == null) {
+                setStatus(formStatus, "Recherche puis sélectionne le fournisseur de cette commande.", true);
+                supplier.node().requestFocus(); return;
             }
-            if (newMedicine) {
-                if (row.newSalePrice == null || row.newType == null) {
-                    setStatus(status, "Ligne " + row.number.getText() + " : complète le prix de vente et le type de la nouvelle fiche médicament.", true); return;
+            List<LigneApprovisionnement> lines = new ArrayList<>();
+            for (LigneSaisieAppro row : rows) {
+                boolean newMedicine = row.newMedicineName != null;
+                if (!newMedicine && row.product.getValue() == null
+                        && (row.quantity.getText().isBlank() || "1".equals(row.quantity.getText().trim()))
+                        && row.cost.getText().isBlank()) continue;
+                Integer qty = quantiteValide(row.quantity.getText());
+                BigDecimal cost = decimalValide(row.cost.getText());
+                if ((!newMedicine && row.product.getValue() == null) || qty == null || cost == null) {
+                    setStatus(formStatus, "Ligne " + row.number.getText()
+                            + " : choisis ou crée le médicament, puis saisis une quantité entière positive et un coût valide.", true);
+                    row.product.node().requestFocus(); return;
                 }
-                lines.add(new LigneApprovisionnement(0, row.newMedicineName, qty, cost,
-                        row.newSalePrice, row.newThreshold, row.newExpiry, row.newType, row.newCategories));
-            } else {
-                Medicament selected = row.product.getValue();
-                lines.add(new LigneApprovisionnement(selected.id(), selected.nom(), qty, cost));
+                if (newMedicine) {
+                    if (row.newSalePrice == null || row.newType == null) {
+                        setStatus(formStatus, "Ligne " + row.number.getText()
+                                + " : complète le prix de vente et le type du nouveau médicament.", true); return;
+                    }
+                    lines.add(new LigneApprovisionnement(0, row.newMedicineName, qty, cost,
+                            row.newSalePrice, row.newThreshold, row.newExpiry, row.newType, row.newCategories));
+                } else {
+                    Medicament medicine = row.product.getValue();
+                    lines.add(new LigneApprovisionnement(medicine.id(), medicine.nom(), qty, cost));
+                }
             }
-        }
-        if (lines.isEmpty()) { setStatus(status, "Ajoute au moins un médicament à la commande.", true); return; }
-        background(() -> { approvisionnements.creer(user, f.id(), lines); return null; },
-                ignored -> { setStatus(status, "Approvisionnement créé. Confirme sa réception pour alimenter le stock.", false); reload.run(); },
-                error -> erreur(status, error));
+            if (lines.isEmpty()) {
+                setStatus(formStatus, "Ajoute au moins un médicament à la commande.", true); return;
+            }
+            save.setDisable(true);
+            background(() -> { approvisionnements.creer(user, selectedSupplier.id(), lines); return null; },
+                    ignored -> {
+                        setStatus(status, "Approvisionnement créé. Confirme sa réception pour alimenter le stock.", false);
+                        moduleLayer.getChildren().setAll(moduleHome); reload.run(); afterMutation.run();
+                    }, error -> { save.setDisable(false); erreur(formStatus, error); });
+        });
     }
 
     private void ajouterLigneAppro(List<LigneSaisieAppro> rows, VBox lineList,
@@ -481,12 +513,12 @@ public final class JavaFxModules {
             row(fields, 0, "Nom", input(name)); row(fields, 1, "Prix de vente (DH)", salePrice);
             HBox expiryType = new HBox(12, champVente("Expiration (facultative)", expiry), champVente("Type", type));
             HBox.setHgrow(expiryType.getChildren().get(0), Priority.ALWAYS); HBox.setHgrow(expiryType.getChildren().get(1), Priority.ALWAYS);
-            fields.add(expiryType, 0, 2, 2, 1); row(fields, 3, "Seuil minimum", threshold);
-            row(fields, 4, "Catégories", categories);
+            fields.add(expiryType, 0, 1, 2, 1);
+            row(fields, 4, "Seuil minimum", threshold); row(fields, 5, "Catégories", categories);
             Label categoryHint = muted("Une ou plusieurs catégories, séparées par des virgules.");
-            fields.add(categoryHint, 0, 5, 2, 1);
+            fields.add(categoryHint, 0, 3, 2, 1);
             Label explanation = muted("Cette fiche et la commande seront enregistrées ensemble. Le stock sera ajouté à la réception.");
-            explanation.setWrapText(true); fields.add(explanation, 0, 6, 2, 1);
+            explanation.setWrapText(true); fields.add(explanation, 0, 4, 2, 1);
             formDialog.getDialogPane().setContent(fields); formDialog.getDialogPane().setMinWidth(650);
             formDialog.getDialogPane().getButtonTypes().setAll(ButtonType.OK, ButtonType.CANCEL);
             if (formDialog.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
@@ -578,7 +610,7 @@ public final class JavaFxModules {
         TextField email = input(item == null ? "" : safe(item.email()));
         TextField address = input(item == null ? "" : safe(item.adresse()));
         GridPane form = formGrid(); row(form, 0, "Nom", last); row(form, 1, "Prénom", first);
-        row(form, 2, "Téléphone", phone); row(form, 3, "E-mail", email); row(form, 4, "Adresse", address);
+        row(form, 2, "Téléphone", phone); row(form, 3, "E-mail", email); rowFull(form, 2, "Adresse", address);
         dialog.getDialogPane().setContent(form); dialog.getDialogPane().getButtonTypes().setAll(ButtonType.OK, ButtonType.CANCEL);
         if (dialog.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
         String lastValue = last.getText(), firstValue = first.getText(), phoneValue = phone.getText();
@@ -984,14 +1016,21 @@ public final class JavaFxModules {
         TextField login = input(item == null ? "" : item.getLogin());
         TextField phone = input(item == null ? "" : safe(item.getTelephone()));
         TextField email = input(item == null ? "" : safe(item.getEmail()));
+        nom.setPromptText("Nom de famille"); prenom.setPromptText("Prénom");
+        login.setPromptText("Identifiant unique"); phone.setPromptText("Téléphone");
+        email.setPromptText("Adresse e-mail (facultatif)");
         ComboBox<Role> role = new ComboBox<>(); role.getItems().setAll(Role.values());
-        role.setValue(item == null ? null : item.getRole()); role.getStyleClass().add("lux-input");
+        role.setValue(item == null ? null : item.getRole()); role.setPromptText("Choisir un rôle");
+        role.setMaxWidth(Double.MAX_VALUE); role.getStyleClass().add("lux-input");
         PasswordField password = new PasswordField();
+        password.setPromptText(item == null ? "Mot de passe initial" : "Vide pour conserver le mot de passe actuel");
+        password.setMaxWidth(Double.MAX_VALUE);
         password.getStyleClass().add("lux-input");
         GridPane form = formGrid(); row(form, 0, "Nom", nom); row(form, 1, "Prénom", prenom);
         row(form, 2, "Login", login); row(form, 3, "Téléphone", phone); row(form, 4, "E-mail", email);
-        row(form, 5, "Rôle", role); row(form, 6, "Mot de passe", password);
-        dialog.getDialogPane().setContent(form); dialog.getDialogPane().getButtonTypes().setAll(ButtonType.OK, ButtonType.CANCEL);
+        row(form, 5, "Rôle", role); rowFull(form, 3, "Mot de passe", password);
+        dialog.getDialogPane().setContent(form); dialog.getDialogPane().setPrefSize(760, 500);
+        dialog.getDialogPane().getButtonTypes().setAll(ButtonType.OK, ButtonType.CANCEL);
         if (dialog.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
         char[] secret = password.getText().toCharArray();
         String nameValue = nom.getText(), firstValue = prenom.getText(), loginValue = login.getText();
@@ -1101,7 +1140,7 @@ public final class JavaFxModules {
         });
         VBox chooser = new VBox(8, medicine, suggestions,
                 muted("Commence à saisir le nom; sélectionne le résultat exact pour éviter une faute de frappe."));
-        GridPane form = formGrid(); row(form, 0, "Médicament demandé", chooser);
+        GridPane form = formGrid(); rowFull(form, 0, "Médicament demandé", chooser);
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().setMinWidth(760);
         dialog.getDialogPane().setPrefSize(800, 420);
@@ -1359,7 +1398,10 @@ public final class JavaFxModules {
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle(title); dialog.initOwner(owner);
         dialog.getDialogPane().getStylesheets().add(CSS);
-        dialog.getDialogPane().getStyleClass().add("lux-dialog");
+        dialog.getDialogPane().getStyleClass().addAll("lux-dialog", "lux-form-dialog");
+        dialog.getDialogPane().setMinWidth(620);
+        dialog.getDialogPane().setPrefWidth(760);
+        dialog.setResizable(true);
         dialog.setOnShown(event -> Platform.runLater(() -> installerInfobulles(dialog.getDialogPane())));
         return dialog;
     }
@@ -1372,15 +1414,40 @@ public final class JavaFxModules {
     }
 
     private GridPane formGrid() {
-        GridPane grid = new GridPane(); grid.setHgap(12); grid.setVgap(11); grid.setPadding(new Insets(16));
+        GridPane grid = new GridPane();
+        grid.getStyleClass().add("form-grid");
+        grid.setHgap(16); grid.setVgap(15); grid.setPadding(new Insets(20));
+        grid.setMaxWidth(Double.MAX_VALUE);
+        ColumnConstraints left = new ColumnConstraints(); left.setPercentWidth(50); left.setHgrow(Priority.ALWAYS); left.setFillWidth(true);
+        ColumnConstraints right = new ColumnConstraints(); right.setPercentWidth(50); right.setHgrow(Priority.ALWAYS); right.setFillWidth(true);
+        grid.getColumnConstraints().setAll(left, right);
         return grid;
     }
     private void row(GridPane grid, int row, String label, Node field) {
-        Label caption = new Label(label); caption.getStyleClass().add("form-label");
-        grid.add(caption, 0, row); grid.add(field, 1, row); GridPane.setHgrow(field, Priority.ALWAYS);
-        if (field instanceof Region region) region.setMinWidth(280);
+        int gridRow = row / 2;
+        int column = row % 2;
+        VBox cell = formField(label, field);
+        grid.add(cell, column, gridRow);
+        GridPane.setHgrow(cell, Priority.ALWAYS);
+        GridPane.setFillWidth(cell, true);
     }
-    private TextField input(String value) { TextField field = new TextField(value); field.getStyleClass().add("lux-input"); field.setPrefWidth(330); return field; }
+    private void rowFull(GridPane grid, int row, String label, Node field) {
+        VBox cell = formField(label, field);
+        grid.add(cell, 0, row, 2, 1);
+        GridPane.setHgrow(cell, Priority.ALWAYS);
+        GridPane.setFillWidth(cell, true);
+    }
+    private VBox formField(String label, Node field) {
+        Label caption = new Label(label); caption.getStyleClass().add("form-label");
+        VBox group = new VBox(7, caption, field);
+        group.getStyleClass().add("form-field");
+        if (field instanceof Region region) {
+            region.setMinWidth(0); region.setMaxWidth(Double.MAX_VALUE);
+            VBox.setVgrow(region, Priority.NEVER);
+        }
+        return group;
+    }
+    private TextField input(String value) { TextField field = new TextField(value); field.getStyleClass().add("lux-input"); field.setPrefWidth(330); field.setMaxWidth(Double.MAX_VALUE); return field; }
     private VBox champVente(String titre, Node control) {
         Label label = new Label(titre);
         label.getStyleClass().add("form-label");

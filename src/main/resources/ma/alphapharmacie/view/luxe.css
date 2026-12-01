@@ -309,6 +309,27 @@
 .lux-dialog .header-panel { -fx-background-color: #f7f7f7; }
 .lux-dialog .header-panel .label { -fx-font-family: "Cabinet Grotesk", "Outfit", "Arial"; -fx-text-fill: #151515; -fx-font-size: 22px; -fx-font-weight: 600; }
 .lux-dialog .content { -fx-padding: 14px; }
+.lux-form-dialog { -fx-background-color: #ffffff; }
+.lux-form-dialog .header-panel { -fx-background-color: #ffffff; -fx-padding: 20 24 8 24; }
+.lux-form-dialog .header-panel .label { -fx-font-family: "Cabinet Grotesk", "Outfit", "Arial"; -fx-text-fill: #211e1c; -fx-font-size: 23px; -fx-font-weight: 700; }
+.lux-form-dialog .content { -fx-background-color: #ffffff; -fx-padding: 10 22 18 22; }
+.lux-form-dialog .button-bar { -fx-padding: 12 22 18 22; -fx-spacing: 10; }
+.lux-form-dialog .button-bar .button { -fx-min-height: 42px; -fx-background-radius: 10; -fx-font-family: "Outfit", "Arial"; -fx-font-size: 13px; -fx-font-weight: 600; -fx-padding: 9 20; }
+.lux-form-dialog .button-bar .button:default { -fx-background-color: linear-gradient(to right, #f45d24, #f1834b); -fx-text-fill: white; }
+.form-grid { -fx-background-color: #fbfaf9; -fx-background-radius: 14; -fx-border-color: #eee9e5; -fx-border-radius: 14; }
+.form-field { -fx-background-color: transparent; -fx-alignment: top-left; }
+.form-field .form-label { -fx-text-fill: #51453d; -fx-font-size: 13px; -fx-font-weight: 600; }
+.lux-form-dialog .text-field, .lux-form-dialog .password-field, .lux-form-dialog .combo-box,
+.lux-form-dialog .date-picker, .lux-form-dialog .text-area, .lux-form-dialog .search-selector {
+    -fx-background-color: white; -fx-border-color: #e3dfdc; -fx-border-radius: 10; -fx-background-radius: 10;
+    -fx-font-family: "Outfit", "Arial"; -fx-font-size: 14px; -fx-padding: 10 12; -fx-min-height: 44px;
+}
+.lux-form-dialog .text-field:focused, .lux-form-dialog .password-field:focused,
+.lux-form-dialog .combo-box:focused, .lux-form-dialog .text-area:focused { -fx-border-color: #f47b3d; -fx-effect: dropshadow(gaussian, rgba(244,123,61,0.12), 7, 0, 0, 1); }
+.form-section-card { -fx-background-color: #fbfaf9; -fx-background-radius: 13; -fx-border-color: #eee9e5; -fx-border-radius: 13; }
+.form-feedback { -fx-text-fill: #66564c; -fx-font-size: 12px; -fx-wrap-text: true; }
+.approvisionnement-form { -fx-background-color: white; -fx-background-radius: 14; -fx-border-color: #eee9e5; -fx-border-radius: 14; }
+.approvisionnement-form .form-bottom-actions { -fx-border-color: #eee9e5 transparent transparent transparent; -fx-padding: 12 0 0 0; }
 .lux-dialog .button-bar .button { -fx-background-radius: 8; -fx-font-weight: 700; }
 .lux-dialog .button-bar .button:default { -fx-background-color: linear-gradient(to right, #f45d24, #f1834b); -fx-text-fill: white; }
 .module-page .panel { -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.025), 6, 0, 0, 2); }

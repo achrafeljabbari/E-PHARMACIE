@@ -1309,16 +1309,26 @@ public final class JavaFxApp extends Application {
         TextField login = new TextField(user.getLogin());
         TextField phone = new TextField(user.getTelephone() == null ? "" : user.getTelephone());
         TextField email = new TextField(user.getEmail() == null ? "" : user.getEmail());
-        GridPane form = new GridPane(); form.setHgap(14); form.setVgap(10); form.setPadding(new Insets(18));
+        GridPane form = new GridPane(); form.setHgap(16); form.setVgap(15); form.setPadding(new Insets(20));
+        form.getStyleClass().add("form-grid");
+        form.getColumnConstraints().setAll(new ColumnConstraints(), new ColumnConstraints());
         String[] labels = {"Prénom", "Nom", "Identifiant", "Téléphone", "E-mail (facultatif)"};
         TextField[] fields = {first, last, login, phone, email};
         for (int i = 0; i < fields.length; i++) {
-            Label label = formLabel(labels[i]); form.add(label, 0, i); form.add(fields[i], 1, i);
-            GridPane.setHgrow(fields[i], Priority.ALWAYS); fields[i].setPrefWidth(320);
+            Label label = formLabel(labels[i]); label.getStyleClass().add("form-label");
+            fields[i].getStyleClass().add("lux-input");
+            fields[i].setPromptText(labels[i]); fields[i].setMaxWidth(Double.MAX_VALUE);
+            VBox field = new VBox(7, label, fields[i]); field.getStyleClass().add("form-field");
+            if (i == fields.length - 1) form.add(field, 0, 2, 2, 1);
+            else form.add(field, i % 2, i / 2);
+            GridPane.setHgrow(field, Priority.ALWAYS);
         }
         dialog.getDialogPane().setContent(form);
+        dialog.getDialogPane().setMinWidth(620); dialog.getDialogPane().setPrefSize(740, 410);
         dialog.getDialogPane().getButtonTypes().setAll(ButtonType.OK, ButtonType.CANCEL);
-        dialog.getDialogPane().getStylesheets().add(CSS); dialog.getDialogPane().getStyleClass().add("lux-dialog");
+        dialog.setResizable(true);
+        dialog.getDialogPane().getStylesheets().add(CSS);
+        dialog.getDialogPane().getStyleClass().addAll("lux-dialog", "lux-form-dialog");
         if (dialog.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
         String firstName = first.getText().trim(), lastName = last.getText().trim();
         String userLogin = login.getText().trim(), telephone = phone.getText().trim(), mail = email.getText().trim();
