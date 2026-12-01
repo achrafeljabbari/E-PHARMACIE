@@ -20,6 +20,7 @@ import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.SplitPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableView;
@@ -112,6 +113,10 @@ public final class JavaFxApp extends Application {
     private boolean sidebarCollapsed;
     private String pageActive = "dashboard";
     private Timeline sidebarAnimation;
+    private SplitPane mainSplit;
+    private Runnable appliquerModeSidebar;
+    private boolean animationSidebar;
+    private double largeurSidebarOuverte = 292;
 
     @Override
     public void start(Stage primaryStage) {
@@ -330,10 +335,19 @@ public final class JavaFxApp extends Application {
             return;
         }
         metricValues.clear();
-        BorderPane shell = new BorderPane();
-        shell.getStyleClass().add("app-shell");
-        shell.setLeft(creerSidebar(user));
-        shell.setCenter(creerContenu(user));
+        SplitPane shell = new SplitPane(creerSidebar(user), creerContenu(user));
+        shell.getStyleClass().addAll("app-shell", "app-split-pane");
+        shell.setDividerPositions(sidebarCollapsed ? 0.075 : Math.min(0.42, largeurSidebarOuverte / Math.max(1, stage.getWidth())));
+        mainSplit = shell;
+        shell.setResizableWithParent(shell.getItems().get(0), true);
+        shell.setResizableWithParent(shell.getItems().get(1), true);
+        shell.getDividers().get(0).positionProperty().addListener((obs, oldValue, newValue) -> {
+            if (animationSidebar || shell.getWidth() <= 0) return;
+            double largeur = newValue.doubleValue() * shell.getWidth();
+            if (largeur < 150 && !sidebarCollapsed) setSidebarCollapsed(true, false);
+            else if (largeur > 174 && sidebarCollapsed) setSidebarCollapsed(false, false);
+            if (!sidebarCollapsed && largeur >= 174) largeurSidebarOuverte = Math.max(174, Math.min(460, largeur));
+        });
         StackPane backdrop = new StackPane(shell);
         backdrop.getStyleClass().add("app-backdrop");
         Scene scene = new Scene(backdrop);
@@ -347,9 +361,9 @@ public final class JavaFxApp extends Application {
     private StackPane creerSidebar(Utilisateur user) {
         VBox sidebar = new VBox(8);
         sidebar.getStyleClass().add("sidebar");
-        sidebar.setPrefWidth(sidebarCollapsed ? 82 : 292);
-        sidebar.setMinWidth(sidebarCollapsed ? 82 : 268);
-        sidebar.setMaxWidth(340);
+        sidebar.setPrefWidth(sidebarCollapsed ? 82 : largeurSidebarOuverte);
+        sidebar.setMinWidth(0);
+        sidebar.setMaxWidth(Double.MAX_VALUE);
         sidebar.setPadding(new Insets(24, 14, 18, 14));
         sidebar.setFillWidth(true);
 
@@ -421,11 +435,9 @@ public final class JavaFxApp extends Application {
         profile.setAlignment(sidebarCollapsed ? Pos.CENTER : Pos.CENTER_LEFT);
         VBox.setMargin(profile, new Insets(7, 0, 3, 0));
 
-        collapse.setOnAction(event -> {
-            boolean compact = !sidebarCollapsed;
-            sidebarCollapsed = compact;
-            collapse.setTooltip(new Tooltip(compact ? "Agrandir le menu" : "Réduire le menu"));
-            Runnable applyCompactLayout = () -> {
+        appliquerModeSidebar = () -> {
+                boolean compact = sidebarCollapsed;
+                collapse.setTooltip(new Tooltip(compact ? "Agrandir le menu" : "Réduire le menu"));
                 brandLogo.setFitWidth(compact ? 48 : 220);
                 brand.setAlignment(brandLogo, compact ? Pos.CENTER : Pos.CENTER_LEFT);
                 workspace.setVisible(!compact); workspace.setManaged(!compact);
@@ -445,28 +457,48 @@ public final class JavaFxApp extends Application {
                     if (compact) navButton.getStyleClass().add("nav-collapsed");
                     navButton.setStyle(compact ? "-fx-alignment: center; -fx-padding: 0;" : null);
                 }
-            };
-            if (sidebarAnimation != null) sidebarAnimation.stop();
-            if (!compact) applyCompactLayout.run();
-            double targetPref = compact ? 82 : 292;
-            double targetMin = compact ? 82 : 268;
-            sidebarAnimation = new Timeline(new KeyFrame(Duration.millis(260),
-                    new KeyValue(sidebar.prefWidthProperty(), targetPref),
-                    new KeyValue(sidebar.minWidthProperty(), targetMin)));
-            sidebarAnimation.setOnFinished(done -> { if (compact) applyCompactLayout.run(); });
-            sidebarAnimation.play();
-        });
+        };
+        collapse.setOnAction(event -> setSidebarCollapsed(!sidebarCollapsed, true));
 
         sidebar.getChildren().addAll(brand, workspace, menuTitle, nav, spacer, logout, profile);
         StackPane sidebarFrame = new StackPane(sidebar, collapse);
         sidebarFrame.getStyleClass().add("sidebar-frame");
         sidebarFrame.setPickOnBounds(false);
-        sidebarFrame.prefWidthProperty().bind(sidebar.prefWidthProperty());
-        sidebarFrame.minWidthProperty().bind(sidebar.minWidthProperty());
-        sidebarFrame.maxWidthProperty().bind(sidebar.maxWidthProperty());
+        sidebarFrame.setMinWidth(82);
+        sidebarFrame.setPrefWidth(sidebarCollapsed ? 82 : largeurSidebarOuverte);
+        sidebarFrame.setMaxWidth(460);
         StackPane.setAlignment(collapse, Pos.CENTER_RIGHT);
         StackPane.setMargin(collapse, new Insets(0, -18, 0, 0));
+        sidebarFrame.widthProperty().addListener((obs, oldWidth, newWidth) -> {
+            if (animationSidebar) return;
+            if (newWidth.doubleValue() < 150 && !sidebarCollapsed) setSidebarCollapsed(true, false);
+            else if (newWidth.doubleValue() > 174 && sidebarCollapsed) setSidebarCollapsed(false, false);
+            if (!sidebarCollapsed && newWidth.doubleValue() >= 174)
+                largeurSidebarOuverte = Math.max(174, Math.min(460, newWidth.doubleValue()));
+        });
         return sidebarFrame;
+    }
+
+    private void setSidebarCollapsed(boolean compact, boolean animated) {
+        if (sidebarCollapsed == compact) return;
+        sidebarCollapsed = compact;
+        if (appliquerModeSidebar != null && (!animated || !compact)) appliquerModeSidebar.run();
+        if (!animated || mainSplit == null || mainSplit.getDividers().isEmpty()) {
+            if (appliquerModeSidebar != null) appliquerModeSidebar.run();
+            return;
+        }
+        if (sidebarAnimation != null) sidebarAnimation.stop();
+        double width = compact ? 82 : largeurSidebarOuverte;
+        double splitWidth = Math.max(1, mainSplit.getWidth());
+        double position = Math.max(0.06, Math.min(0.46, width / splitWidth));
+        animationSidebar = true;
+        sidebarAnimation = new Timeline(new KeyFrame(Duration.millis(240),
+                new KeyValue(mainSplit.getDividers().get(0).positionProperty(), position)));
+        sidebarAnimation.setOnFinished(event -> {
+            animationSidebar = false;
+            if (appliquerModeSidebar != null) appliquerModeSidebar.run();
+        });
+        sidebarAnimation.play();
     }
 
     private VBox creerContenu(Utilisateur user) {
@@ -761,6 +793,10 @@ public final class JavaFxApp extends Application {
         presets.setAlignment(Pos.BOTTOM_LEFT);
         FlowPane range = new FlowPane(20, 12, periode, presets, apply);
         range.setAlignment(Pos.CENTER_LEFT);
+        range.setMaxWidth(Double.MAX_VALUE);
+        range.widthProperty().addListener((obs, oldWidth, newWidth) ->
+                Platform.runLater(() -> repartirEspaceFiltres(range)));
+        Platform.runLater(() -> repartirEspaceFiltres(range));
         VBox historyPanel = new VBox(10, titreAvecIcone(Icones.HISTORIQUE_ACTIVITE, "Historique des activités"), history);
         historyPanel.getStyleClass().add("panel"); historyPanel.setPadding(new Insets(16));
         VBox bestPanel = new VBox(10, titreAvecIcone(Icones.BEST_SELLER, "Meilleures ventes"), bestSellers);
@@ -773,6 +809,15 @@ public final class JavaFxApp extends Application {
         panel.getStyleClass().add("panel"); panel.setPadding(new Insets(20));
         load[0].run();
         return panel;
+    }
+
+    private void repartirEspaceFiltres(FlowPane range) {
+        if (range.getChildren().size() < 2 || range.getWidth() <= 0) return;
+        double contenu = range.getWidth() - range.getInsets().getLeft() - range.getInsets().getRight();
+        double largeurNaturelle = range.getChildren().stream().mapToDouble(node -> node.prefWidth(-1)).sum();
+        double espaces = range.getChildren().size() - 1;
+        double libre = contenu - largeurNaturelle;
+        range.setHgap(libre >= espaces * 14 ? libre / espaces : 14);
     }
 
     private VBox carteRapport(String title, String value) {

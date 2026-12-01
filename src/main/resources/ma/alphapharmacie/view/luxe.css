@@ -159,6 +159,11 @@
 .profile-dialog .button { -fx-font-size: 13px; -fx-padding: 9 18; }
 .app-shell { -fx-background-color: white; }
 .sidebar { -fx-background-radius: 0; }
+.app-split-pane { -fx-background-color: white; -fx-padding: 0; }
+.app-split-pane > .split-pane-divider { -fx-background-color: #eeeeee; -fx-padding: 0 3px; -fx-cursor: h-resize; }
+.app-split-pane > .split-pane-divider:hover { -fx-background-color: #f4b18f; }
+.app-split-pane > .split-pane-divider > .horizontal-grabber { -fx-background-color: #d9d1ca; -fx-background-radius: 4; }
+.app-split-pane > .split-pane-divider:hover > .horizontal-grabber { -fx-background-color: #d85d24; }
 .content-area { -fx-background-color: white; -fx-background-radius: 0; -fx-spacing: 18px; }
 .topbar { -fx-border-color: transparent transparent #eeeeee transparent; -fx-padding: 0 0 14 0; -fx-spacing: 15px; -fx-min-height: 64px; }
 .eyebrow { -fx-text-fill: #705f54; -fx-font-size: 11px; -fx-font-weight: 700; }
