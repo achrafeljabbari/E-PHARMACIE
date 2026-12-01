@@ -7,8 +7,10 @@ import javafx.concurrent.Task;
 import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 import javafx.animation.KeyFrame;
+import javafx.animation.KeyValue;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.geometry.VPos;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -111,6 +113,7 @@ public final class JavaFxApp extends Application {
     private long rapportRequest;
     private boolean sidebarCollapsed;
     private String pageActive = "dashboard";
+    private Timeline sidebarAnimation;
 
     @Override
     public void start(Stage primaryStage) {
@@ -355,16 +358,13 @@ public final class JavaFxApp extends Application {
         ImageView brandLogo = logoImage(sidebarCollapsed ? 48 : 220, true);
         StackPane brand = new StackPane(brandLogo);
         brand.setAlignment(brandLogo, sidebarCollapsed ? Pos.CENTER : Pos.CENTER_LEFT);
-        Button collapse = new Button(sidebarCollapsed ? "›" : "‹");
+        Button collapse = new Button();
+        collapse.setGraphic(Icones.creer(Icones.MENU_REPLIER, 19, "sidebar-toggle-icon"));
         collapse.getStyleClass().add("sidebar-toggle");
         collapse.setTooltip(new Tooltip(sidebarCollapsed ? "Agrandir le menu" : "Réduire le menu"));
-        StackPane.setAlignment(collapse, Pos.TOP_RIGHT);
+        StackPane.setAlignment(collapse, Pos.CENTER_RIGHT);
+        StackPane.setMargin(collapse, new Insets(0, -25, 0, 0));
         brand.getChildren().add(collapse);
-        collapse.setOnAction(event -> {
-            sidebarCollapsed = !sidebarCollapsed;
-            afficherEspace(user);
-            afficherPage(pageActive, user);
-        });
         brand.setPrefHeight(88);
         brand.setMinHeight(88);
         brand.setMaxHeight(88);
@@ -376,6 +376,9 @@ public final class JavaFxApp extends Application {
         menuTitle.setVisible(!sidebarCollapsed); menuTitle.setManaged(!sidebarCollapsed);
 
         VBox nav = new VBox(5);
+        List<Label> navLabels = new ArrayList<>();
+        List<HBox> navRows = new ArrayList<>();
+        List<Button> navButtons = new ArrayList<>();
         for (NavItem item : navigation(user.getRole())) {
             Button button = new Button();
             button.getStyleClass().addAll("nav-button");
@@ -383,10 +386,13 @@ public final class JavaFxApp extends Application {
                     ? Icones.creer(item.icon(), 18, "nav-svg-icon")
                     : navGlyph(item.icon());
             Label text = new Label(item.label()); text.getStyleClass().add("nav-label");
+            navLabels.add(text);
             HBox row = new HBox(12, icon, text);
+            navRows.add(row);
             row.setAlignment(sidebarCollapsed ? Pos.CENTER : Pos.CENTER_LEFT);
             button.setGraphic(row);
             button.setMaxWidth(Double.MAX_VALUE);
+            navButtons.add(button);
             if (sidebarCollapsed) {
                 text.setVisible(false); text.setManaged(false);
                 button.setTooltip(new Tooltip(item.label()));
@@ -418,6 +424,42 @@ public final class JavaFxApp extends Application {
         profile.getStyleClass().add("profile-block");
         profile.setAlignment(sidebarCollapsed ? Pos.CENTER : Pos.CENTER_LEFT);
         VBox.setMargin(profile, new Insets(7, 0, 3, 0));
+
+        collapse.setOnAction(event -> {
+            boolean compact = !sidebarCollapsed;
+            sidebarCollapsed = compact;
+            collapse.setTooltip(new Tooltip(compact ? "Agrandir le menu" : "Réduire le menu"));
+            Runnable applyCompactLayout = () -> {
+                brandLogo.setFitWidth(compact ? 48 : 220);
+                brand.setAlignment(brandLogo, compact ? Pos.CENTER : Pos.CENTER_LEFT);
+                workspace.setVisible(!compact); workspace.setManaged(!compact);
+                menuTitle.setVisible(!compact); menuTitle.setManaged(!compact);
+                identity.setVisible(!compact); identity.setManaged(!compact);
+                profile.setAlignment(compact ? Pos.CENTER : Pos.CENTER_LEFT);
+                logout.setText(compact ? "" : "Se déconnecter");
+                logout.setTooltip(compact ? new Tooltip("Se déconnecter") : null);
+                logout.setStyle(compact ? "-fx-alignment: center; -fx-padding: 10 0;" : null);
+                for (int i = 0; i < navLabels.size(); i++) {
+                    Label label = navLabels.get(i);
+                    label.setVisible(!compact); label.setManaged(!compact);
+                    navRows.get(i).setAlignment(compact ? Pos.CENTER : Pos.CENTER_LEFT);
+                    Button navButton = navButtons.get(i);
+                    navButton.setTooltip(compact ? new Tooltip(navigation(user.getRole()).get(i).label()) : null);
+                    navButton.getStyleClass().remove("nav-collapsed");
+                    if (compact) navButton.getStyleClass().add("nav-collapsed");
+                    navButton.setStyle(compact ? "-fx-alignment: center; -fx-padding: 0;" : null);
+                }
+            };
+            if (sidebarAnimation != null) sidebarAnimation.stop();
+            if (!compact) applyCompactLayout.run();
+            double targetPref = compact ? 82 : 292;
+            double targetMin = compact ? 82 : 268;
+            sidebarAnimation = new Timeline(new KeyFrame(Duration.millis(260),
+                    new KeyValue(sidebar.prefWidthProperty(), targetPref),
+                    new KeyValue(sidebar.minWidthProperty(), targetMin)));
+            sidebarAnimation.setOnFinished(done -> { if (compact) applyCompactLayout.run(); });
+            sidebarAnimation.play();
+        });
 
         sidebar.getChildren().addAll(brand, workspace, menuTitle, nav, spacer, logout, profile);
         return sidebar;
@@ -635,6 +677,9 @@ public final class JavaFxApp extends Application {
         apply.getStyleClass().add("primary-button");
         day.getStyleClass().add("secondary-button"); week.getStyleClass().add("secondary-button");
         month.getStyleClass().add("secondary-button");
+        for (Button button : new Button[]{day, week, month, apply}) {
+            button.setMinHeight(44); button.setPrefHeight(44);
+        }
         VBox summary = new VBox(10);
         summary.setFillWidth(true);
         TableView<Vente> history = new TableView<>();
@@ -710,12 +755,12 @@ public final class JavaFxApp extends Application {
         apply.setOnAction(event -> load[0].run());
         FlowPane range = new FlowPane(10, 8, champDate("Du", debut), champDate("Au", fin), day, week, month, apply);
         range.setAlignment(Pos.CENTER_LEFT);
-        VBox historyPanel = new VBox(10, sectionTitle("Historique des activités"), history);
+        range.setRowValignment(VPos.BOTTOM);
+        VBox historyPanel = new VBox(10, titreAvecIcone(Icones.HISTORIQUE_ACTIVITE, "Historique des activités"), history);
         historyPanel.getStyleClass().add("panel"); historyPanel.setPadding(new Insets(16));
-        VBox bestPanel = new VBox(10, sectionTitle("Meilleures ventes"), Icones.creer(Icones.BEST_SELLER, 20, "metric-svg-icon"), bestSellers);
+        VBox bestPanel = new VBox(10, titreAvecIcone(Icones.BEST_SELLER, "Meilleures ventes"), bestSellers);
         bestPanel.getStyleClass().add("panel"); bestPanel.setPadding(new Insets(16));
-        VBox categoryPanel = new VBox(10, sectionTitle("Catégories les plus vendues"),
-                Icones.creer(Icones.CATEGORIE, 20, "metric-svg-icon"), categorySales);
+        VBox categoryPanel = new VBox(10, titreAvecIcone(Icones.CATEGORIE, "Catégories les plus vendues"), categorySales);
         categoryPanel.getStyleClass().add("panel"); categoryPanel.setPadding(new Insets(16));
         VBox panel = new VBox(15, new HBox(10, sectionTitle("Calendrier d’activité"), growingRegion()),
                 muted("Choisis une seule journée ou une période. L’historique inclut les ventes validées, en cours et annulées."),
@@ -733,7 +778,13 @@ public final class JavaFxApp extends Application {
 
     private VBox champDate(String title, DatePicker picker) {
         Label label = new Label(title); label.getStyleClass().add("form-label");
-        VBox field = new VBox(5, label, picker); field.setPrefWidth(170); field.setMinWidth(145); return field;
+        VBox field = new VBox(5, label, picker); field.setPrefWidth(212); field.setMinWidth(190); return field;
+    }
+
+    private HBox titreAvecIcone(String icone, String titre) {
+        HBox heading = new HBox(9, Icones.creer(icone, 21, "report-heading-icon"), sectionTitle(titre));
+        heading.setAlignment(Pos.CENTER_LEFT);
+        return heading;
     }
 
     private void preparerDatePicker(DatePicker picker) {
@@ -746,6 +797,12 @@ public final class JavaFxApp extends Application {
                 if (text == null || text.isBlank()) return null;
                 try { return LocalDate.parse(text.trim(), format); }
                 catch (RuntimeException ignored) { return null; }
+            }
+        });
+        Platform.runLater(() -> {
+            Node arrow = picker.lookup(".arrow-button");
+            if (arrow instanceof StackPane button) {
+                button.getChildren().setAll(Icones.creer(Icones.CALENDRIER, 18, "calendar-svg-icon"));
             }
         });
     }

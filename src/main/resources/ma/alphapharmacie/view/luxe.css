@@ -138,10 +138,11 @@
 .sidebar-toggle {
     -fx-background-color: white; -fx-border-color: #ece7e3; -fx-border-radius: 9;
     -fx-background-radius: 9; -fx-text-fill: #57483f; -fx-font-size: 19px;
-    -fx-font-weight: 700; -fx-min-width: 30px; -fx-min-height: 30px;
-    -fx-max-width: 30px; -fx-max-height: 30px; -fx-padding: 0; -fx-cursor: hand;
+    -fx-font-weight: 700; -fx-min-width: 36px; -fx-min-height: 36px;
+    -fx-max-width: 36px; -fx-max-height: 36px; -fx-padding: 0; -fx-cursor: hand;
 }
 .sidebar-toggle:hover { -fx-background-color: #fff1e7; -fx-border-color: #f1c4a5; }
+.sidebar-toggle-icon { -fx-fill: #51443c; }
 .profile-trigger {
     -fx-background-color: white;
     -fx-background-radius: 14;
@@ -220,6 +221,7 @@
 .lux-table .scroll-bar:horizontal .thumb { -fx-background-color: #c9c5c2; -fx-background-radius: 8; }
 .icon-only-button { -fx-padding: 0; -fx-alignment: center; }
 .back-button { -fx-background-radius: 12; -fx-border-radius: 12; }
+.report-heading-icon { -fx-fill: #d85d24; }
 .status-muted { -fx-text-fill: #66564c; -fx-font-size: 13px; }
 .footer { -fx-text-fill: #66564c; -fx-font-size: 12px; }
 .module-page { -fx-background-color: transparent; }
@@ -241,10 +243,11 @@
 }
 .lux-date-picker > .arrow-button {
     -fx-background-color: #fff2e8; -fx-background-radius: 0 10 10 0; -fx-border-color: transparent transparent transparent #f3e1d4;
-    -fx-padding: 0 13px; -fx-cursor: hand;
+    -fx-min-width: 46px; -fx-pref-width: 46px; -fx-max-width: 46px; -fx-padding: 0; -fx-cursor: hand;
 }
 .lux-date-picker > .arrow-button:hover { -fx-background-color: #ffe4d2; }
 .lux-date-picker > .arrow-button > .arrow { -fx-background-color: #c95c23; }
+.calendar-svg-icon { -fx-fill: #d85d24; }
 .date-picker-popup { -fx-background-color: white; -fx-background-radius: 13; -fx-border-color: #eee4dc; -fx-border-radius: 13; -fx-effect: dropshadow(gaussian, rgba(30,20,15,0.18), 18, 0, 0, 6); }
 .date-picker-popup > .month-year-pane { -fx-background-color: #231f1e; -fx-background-radius: 12 12 0 0; -fx-padding: 10px; }
 .date-picker-popup > .month-year-pane .label { -fx-text-fill: white; -fx-font-family: "Outfit", "Arial"; -fx-font-size: 14px; -fx-font-weight: 600; }

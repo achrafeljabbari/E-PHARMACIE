@@ -31,6 +31,9 @@ public final class Icones {
     public static final String BEST_SELLER = "best-seller";
     public static final String CATEGORIE = "categorie";
     public static final String RETOUR = "retour";
+    public static final String MENU_REPLIER = "menu-replier";
+    public static final String CALENDRIER = "calendrier";
+    public static final String HISTORIQUE_ACTIVITE = "historique-activite";
 
     private Icones() { }
 
@@ -43,7 +46,8 @@ public final class Icones {
                 || APPROVISIONNEMENT.equals(nom) || UTILISATEUR.equals(nom) || TELECHARGER.equals(nom)
                 || IMPRIMER.equals(nom) || SUPPRIMER.equals(nom) || RECHERCHER.equals(nom)
                 || SAUVEGARDER.equals(nom) || BEST_SELLER.equals(nom) || CATEGORIE.equals(nom)
-                || RETOUR.equals(nom);
+                || RETOUR.equals(nom) || MENU_REPLIER.equals(nom) || CALENDRIER.equals(nom)
+                || HISTORIQUE_ACTIVITE.equals(nom);
     }
 
     public static Node creer(String nom, double taille, String classe) {
@@ -74,6 +78,9 @@ public final class Icones {
             case BEST_SELLER -> "M5,20V18H19v2H5Zm0-3.5L3.73,8.48q-.05,0-.11,.01T3.5,8.5q-.63,0-1.06-.44T2,7t.44-1.06T3.5,5.5t1.06,.44T5,7q0,.18-.04,.32T4.88,7.6L8,9l3.13-4.28q-.27-.2-.45-.52T10.5,3.5q0-.63 .44-1.06T12,2t1.06,.44T13.5,3.5q0,.38-.17,.7T12.88,4.72L16,9l3.13-1.4q-.05-.13-.09-.27T19,7q0-.63 .44-1.06T20.5,5.5t1.06,.44T22,7t-.44,1.06T20.5,8.5q-.05,0-.11-.01t-.11-.01L19,16.5H5Zm1.7-2H17.3l.65-4.18-2.62,1.15L12,6.9 8.68,11.48 6.05,10.33 6.7,14.5Z";
             case CATEGORIE -> "M15.19,18.69q1.31-1.31 1.31-3.19t-1.31-3.19T12,11 8.81,12.31 7.5,15.5t1.31,3.19T12,20t3.19-1.31ZM9.08,9.7q.5-.28 1.06-.44t1.14-.21L8.75,4H6.25l2.83,5.7Zm5.85,0L17.78,4h-2.53L13.13,8.25l.47,.95q.35,.1 .67,.21t.66,.29ZM6.4,18.8q-.42-.73-.66-1.56T5.5,15.5t.24-1.74T6.4,12.2q-1.05,.35-1.73,1.24T4,15.5t.67,2.06T6.4,18.8Zm11.2,0q1.05-.35 1.73-1.24T20,15.5t-.67-2.06T17.6,12.2q.43,.72 .66,1.56T18.5,15.5t-.24,1.74-.66,1.56ZM12,22q-1.05,0-1.91-.29T8.4,20.93q-.22,.05-.45,.06T7.48,21Q5.2,21 3.6,19.4T2,15.53q0-2.18 1.45-3.73t3.58-1.72L3,2h7l2,4 2-4h7l-4,8.02q2.13,.2 3.56,1.75T22,15.5q0,2.3-1.6,3.9T16.5,21q-.22,0-.46-.01t-.46-.06q-.78,.5-1.68,.79T12,22Zm0-6.5Z";
             case RETOUR -> "M7.83,13l5.6,5.6L12,20L4,12l8-8l1.43,1.4L7.83,11H20v2H7.83Z";
+            case MENU_REPLIER -> "M3,18V16H21v2H3Zm0-5V11H21v2H3ZM3,8V6H21v2H3Z";
+            case CALENDRIER -> "M5,22q-.83,0-1.41-.59T3,20V6q0-.82.59-1.41T5,4H6V2H8V4h8V2h2V4h1q.83,0 1.41,.59T21,6V20q0,.82-.59,1.41T19,22H5Zm0-2H19V10H5V20ZM5,8H19V6H5V8Zm0,0V6v2Zm7,6q-.42,0-.71-.29T11,13t.29-.71T12,12t.71,.29T13,13t-.29,.71T12,14Zm-4,0q-.42,0-.71-.29T7,13t.29-.71T8,12t.71,.29T9,13t-.29,.71T8,14Zm8,0q-.42,0-.71-.29T15,13t.29-.71T16,12t.71,.29T17,13t-.29,.71T16,14Zm-4,4q-.42,0-.71-.29T11,17t.29-.71T12,16t.71,.29T13,17t-.29,.71T12,18Zm-4,0q-.42,0-.71-.29T7,17t.29-.71T8,16t.71,.29T9,17t-.29,.71T8,18Zm8,0q-.42,0-.71-.29T15,17t.29-.71T16,16t.71,.29T17,17t-.29,.71T16,18Z";
+            case HISTORIQUE_ACTIVITE -> "M12,22q-3.88,0-6.73-2.57T2.05,13H4.08q.38,3.02 2.64,5.01T12,20q3.35,0 5.68-2.32T20,12 17.68,6.32 12,4Q9.85,4 8.01,5.06T5.1,8H8v2H2.2Q2.93,6.5 5.68,4.25T12,2q2.08,0 3.9,.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-.79,3.9-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm2.8-5.8L11,12.4V7h2v4.6l3.2,3.2-1.4,1.4Z";
             default -> throw new IllegalArgumentException("Icône inconnue : " + nom);
         });
         double echelle = taille / 24.0;
