@@ -1,6 +1,7 @@
 package ma.alphapharmacie.service;
 
 import ma.alphapharmacie.dao.MedicamentDAO;
+import ma.alphapharmacie.dao.CategorieDAO;
 import ma.alphapharmacie.model.Medicament;
 import ma.alphapharmacie.model.Role;
 import ma.alphapharmacie.model.TypeProduit;
@@ -29,19 +30,32 @@ public final class GestionMedicamentsService {
 
     public void creer(Utilisateur utilisateur, String nom, String description, String prix,
                       String seuilMinimum, String dateExpiration, TypeProduit type) throws SQLException {
+        creer(utilisateur, nom, description, prix, seuilMinimum, dateExpiration, type, null);
+    }
+
+    public void creer(Utilisateur utilisateur, String nom, String description, String prix,
+                      String seuilMinimum, String dateExpiration, TypeProduit type, String categories) throws SQLException {
         exigerGestionnaire(utilisateur);
         Donnees donnees = valider(nom, description, prix, seuilMinimum, dateExpiration, type);
         medicamentDAO.creer(utilisateur.getIdUtilisateur(), donnees.nom(), donnees.description(),
-                donnees.prix(), donnees.seuilMinimum(), donnees.expiration(), type);
+                donnees.prix(), donnees.seuilMinimum(), donnees.expiration(), type,
+                CategorieDAO.normaliserSaisie(categories));
     }
 
     public void modifier(Utilisateur utilisateur, int idMedicament, String nom, String description,
                          String prix, String seuilMinimum, String dateExpiration, TypeProduit type)
             throws SQLException {
+        modifier(utilisateur, idMedicament, nom, description, prix, seuilMinimum, dateExpiration, type, null);
+    }
+
+    public void modifier(Utilisateur utilisateur, int idMedicament, String nom, String description,
+                         String prix, String seuilMinimum, String dateExpiration, TypeProduit type,
+                         String categories) throws SQLException {
         exigerGestionnaire(utilisateur);
         Donnees donnees = valider(nom, description, prix, seuilMinimum, dateExpiration, type);
         medicamentDAO.modifier(utilisateur.getIdUtilisateur(), idMedicament, donnees.nom(),
-                donnees.description(), donnees.prix(), donnees.seuilMinimum(), donnees.expiration(), type);
+                donnees.description(), donnees.prix(), donnees.seuilMinimum(), donnees.expiration(), type,
+                CategorieDAO.normaliserSaisie(categories));
     }
 
     public void changerEtat(Utilisateur utilisateur, int idMedicament, boolean actif) throws SQLException {

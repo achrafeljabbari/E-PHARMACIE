@@ -16,6 +16,7 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
+import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.ScrollPane;
@@ -45,6 +46,7 @@ import ma.alphapharmacie.dao.FournisseurDAO;
 import ma.alphapharmacie.dao.MedicamentDAO;
 import ma.alphapharmacie.dao.ClientDAO;
 import ma.alphapharmacie.dao.VenteDAO;
+import ma.alphapharmacie.dao.RapportPeriodeDAO;
 import ma.alphapharmacie.config.SchemaMigrator;
 import ma.alphapharmacie.model.Approvisionnement;
 import ma.alphapharmacie.model.MedicamentStockFaible;
@@ -53,9 +55,13 @@ import ma.alphapharmacie.model.Role;
 import ma.alphapharmacie.model.TableauBord;
 import ma.alphapharmacie.model.Utilisateur;
 import ma.alphapharmacie.model.Vente;
+import ma.alphapharmacie.model.RapportVentesPeriode;
+import ma.alphapharmacie.model.StatistiqueProduitVendu;
+import ma.alphapharmacie.model.StatistiqueCategorieVente;
 import ma.alphapharmacie.service.AuthentificationService;
 import ma.alphapharmacie.service.GestionApprovisionnementsService;
 import ma.alphapharmacie.service.GestionVentesService;
+import ma.alphapharmacie.service.RapportPeriodeService;
 import ma.alphapharmacie.service.TableauBordService;
 import ma.alphapharmacie.view.JavaFxModules;
 import ma.alphapharmacie.view.Icones;
@@ -64,6 +70,7 @@ import ma.alphapharmacie.view.TooltipTroncature;
 import java.io.InputStream;
 import java.text.NumberFormat;
 import java.time.LocalTime;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -98,6 +105,7 @@ public final class JavaFxApp extends Application {
     private final java.util.Map<String, Label> metricValues = new java.util.LinkedHashMap<>();
     private long indicateursRequest;
     private long activiteRequest;
+    private long rapportRequest;
 
     @Override
     public void start(Stage primaryStage) {
@@ -510,12 +518,15 @@ public final class JavaFxApp extends Application {
         cards.widthProperty().addListener((observable, oldWidth, newWidth) -> layoutCards.run());
         Platform.runLater(layoutCards);
 
-        stockTable = creerTableStocks();
-        VBox stockPanel = new VBox(13,
-                new HBox(8, sectionTitle("À surveiller — stocks faibles"), growingRegion(),
-                        muted("Sous le seuil minimum")), stockTable);
-        stockPanel.getStyleClass().add("panel");
-        stockPanel.setPadding(new Insets(20));
+        VBox stockPanel = null;
+        if (user.getRole() == Role.ADMIN) {
+            stockTable = creerTableStocks();
+            stockPanel = new VBox(13,
+                    new HBox(8, sectionTitle("À surveiller — stocks faibles"), growingRegion(),
+                            muted("Sous le seuil minimum")), stockTable);
+            stockPanel.getStyleClass().add("panel");
+            stockPanel.setPadding(new Insets(20));
+        } else stockTable = null;
         recentTable = creerTableActivite(user.getRole());
         recentFeedback = new Label("Chargement des opérations récentes…");
         recentFeedback.getStyleClass().add("status-muted");
@@ -541,25 +552,33 @@ public final class JavaFxApp extends Application {
         GridPane lowerPanels = new GridPane();
         lowerPanels.setHgap(16);
         lowerPanels.setVgap(16);
+        VBox weakStockPanel = stockPanel;
         Runnable layoutPanels = () -> {
             lowerPanels.getChildren().clear();
             lowerPanels.getColumnConstraints().clear();
             lowerPanels.getRowConstraints().clear();
             boolean sideBySide = lowerPanels.getWidth() >= 1120;
-            int columns = sideBySide ? 2 : 1;
+            boolean admin = user.getRole() == Role.ADMIN;
+            int columns = admin && sideBySide ? 2 : 1;
             for (int column = 0; column < columns; column++) {
                 ColumnConstraints constraint = new ColumnConstraints();
-                constraint.setPercentWidth(user.getRole() == Role.ADMIN && sideBySide
+                constraint.setPercentWidth(admin && sideBySide
                         ? (column == 0 ? 64 : 36) : 100.0 / columns);
                 constraint.setHgrow(Priority.ALWAYS);
                 lowerPanels.getColumnConstraints().add(constraint);
             }
-            lowerPanels.add(stockPanel, 0, 0);
-            lowerPanels.add(recentPanel, sideBySide ? 1 : 0, sideBySide ? 0 : 1);
+            if (admin && sideBySide) {
+                lowerPanels.add(weakStockPanel, 0, 0);
+                lowerPanels.add(recentPanel, 1, 0);
+            } else if (admin) {
+                lowerPanels.add(weakStockPanel, 0, 0);
+                lowerPanels.add(recentPanel, 0, 1);
+            } else lowerPanels.add(recentPanel, 0, 0);
         };
         lowerPanels.widthProperty().addListener((observable, oldWidth, newWidth) -> layoutPanels.run());
         Platform.runLater(layoutPanels);
-        stockPanel.setMinWidth(0); recentPanel.setMinWidth(0);
+        if (stockPanel != null) stockPanel.setMinWidth(0);
+        recentPanel.setMinWidth(0);
         VBox box = new VBox(18, titleRow, cards, lowerPanels, feedback);
         if (user.getRole() == Role.ADMIN) {
             performanceTable = creerTablePerformances();
@@ -569,9 +588,141 @@ public final class JavaFxApp extends Application {
             performancePanel.getStyleClass().add("panel");
             performancePanel.setPadding(new Insets(20));
             box.getChildren().add(2, performancePanel);
+            box.getChildren().add(creerRapportPeriode(user));
         }
         box.setPadding(new Insets(0, 2, 5, 2));
         return box;
+    }
+
+    private VBox creerRapportPeriode(Utilisateur user) {
+        DatePicker debut = new DatePicker(LocalDate.now());
+        DatePicker fin = new DatePicker(LocalDate.now());
+        debut.getStyleClass().add("lux-input"); fin.getStyleClass().add("lux-input");
+        Button day = new Button("Aujourd’hui");
+        Button week = new Button("7 jours");
+        Button month = new Button("30 jours");
+        Button apply = new Button("Afficher la période");
+        apply.getStyleClass().add("primary-button");
+        day.getStyleClass().add("secondary-button"); week.getStyleClass().add("secondary-button");
+        month.getStyleClass().add("secondary-button");
+        VBox summary = new VBox(10);
+        summary.setFillWidth(true);
+        TableView<Vente> history = new TableView<>();
+        history.getStyleClass().add("lux-table");
+        history.setPlaceholder(new Label("Aucune activité pour cette période."));
+        history.getColumns().addAll(
+                colonneVenteRapport("RÉF.", sale -> "VTE-" + sale.id()),
+                colonneVenteRapport("DATE", sale -> sale.date() == null ? "—"
+                        : sale.date().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))),
+                colonneVenteRapport("CLIENT", sale -> sale.nomClient() == null ? "Client comptoir" : sale.nomClient()),
+                colonneVenteRapport("MONTANT", sale -> money(sale.montantTotal())),
+                colonneVenteRapport("STATUT", Vente::statut),
+                colonneVenteRapport("RÉALISÉE PAR", Vente::loginUtilisateur));
+        history.setPrefHeight(260);
+        TableView<StatistiqueProduitVendu> bestSellers = new TableView<>();
+        bestSellers.getStyleClass().add("lux-table");
+        bestSellers.getColumns().addAll(
+                colonneRapport("MÉDICAMENT", StatistiqueProduitVendu::medicament),
+                colonneRapport("CATÉGORIE", row -> row.categories() == null || row.categories().isBlank() ? "—" : row.categories()),
+                colonneRapport("UNITÉS VENDUES", row -> Long.toString(row.unites())),
+                colonneRapport("CHIFFRE D’AFFAIRES", row -> money(row.chiffreAffaires())));
+        bestSellers.setPrefHeight(260);
+        TableView<StatistiqueCategorieVente> categorySales = new TableView<>();
+        categorySales.getStyleClass().add("lux-table");
+        categorySales.getColumns().addAll(
+                colonneCategorie("CATÉGORIE", StatistiqueCategorieVente::categorie),
+                colonneCategorie("UNITÉS VENDUES", row -> Long.toString(row.unites())),
+                colonneCategorie("CHIFFRE D’AFFAIRES", row -> money(row.chiffreAffaires())));
+        categorySales.setPrefHeight(260);
+        Label reportStatus = muted("Sélectionne un jour ou une période pour afficher son historique.");
+        Button[] controls = {day, week, month, apply};
+        Runnable[] load = {() -> {
+            LocalDate start = debut.getValue(), end = fin.getValue();
+            controls[3].setDisable(true);
+            long request = ++rapportRequest;
+            Task<RapportVentesPeriode> task = new Task<>() {
+                @Override protected RapportVentesPeriode call() throws Exception {
+                    return new RapportPeriodeService(new RapportPeriodeDAO()).charger(user, start, end);
+                }
+            };
+            task.setOnSucceeded(event -> {
+                if (request != rapportRequest) return;
+                controls[3].setDisable(false);
+                RapportVentesPeriode report = task.getValue();
+                summary.getChildren().setAll(new HBox(12,
+                        carteRapport("Ventes validées", Long.toString(report.ventesValidees())),
+                        carteRapport("Chiffre d’affaires", money(report.chiffreAffaires())),
+                        carteRapport("Activités", Integer.toString(report.activites().size()))));
+                List<ActiviteRecente> entries = report.activites().stream().map(vente -> activiteVente(vente)).toList();
+                List<Vente> rows = report.activites();
+                history.getItems().setAll(rows);
+                bestSellers.getItems().setAll(report.meilleuresVentes());
+                categorySales.getItems().setAll(report.categories());
+                reportStatus.setText("Période du " + start.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                        + " au " + end.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                        + " · " + report.ventesValidees() + " vente(s) validée(s), "
+                        + entries.size() + " activité(s) au total.");
+            });
+            task.setOnFailed(event -> {
+                if (request != rapportRequest) return;
+                controls[3].setDisable(false);
+                reportStatus.setText(task.getException() == null ? "Impossible de charger cette période."
+                        : task.getException().getMessage());
+            });
+            Thread worker = new Thread(task, "alpha-dashboard-period-report"); worker.setDaemon(true); worker.start();
+        }};
+        day.setOnAction(event -> { debut.setValue(LocalDate.now()); fin.setValue(LocalDate.now()); load[0].run(); });
+        week.setOnAction(event -> { debut.setValue(LocalDate.now().minusDays(6)); fin.setValue(LocalDate.now()); load[0].run(); });
+        month.setOnAction(event -> { debut.setValue(LocalDate.now().minusDays(29)); fin.setValue(LocalDate.now()); load[0].run(); });
+        apply.setOnAction(event -> load[0].run());
+        HBox range = new HBox(10, champDate("Du", debut), champDate("Au", fin), day, week, month, apply);
+        range.setAlignment(Pos.CENTER_LEFT);
+        VBox historyPanel = new VBox(10, sectionTitle("Historique des activités"), history);
+        historyPanel.getStyleClass().add("panel"); historyPanel.setPadding(new Insets(16));
+        VBox bestPanel = new VBox(10, sectionTitle("Meilleures ventes"), Icones.creer(Icones.BEST_SELLER, 20, "metric-svg-icon"), bestSellers);
+        bestPanel.getStyleClass().add("panel"); bestPanel.setPadding(new Insets(16));
+        VBox categoryPanel = new VBox(10, sectionTitle("Catégories les plus vendues"),
+                Icones.creer(Icones.CATEGORIE, 20, "metric-svg-icon"), categorySales);
+        categoryPanel.getStyleClass().add("panel"); categoryPanel.setPadding(new Insets(16));
+        VBox panel = new VBox(15, new HBox(10, sectionTitle("Calendrier d’activité"), growingRegion()),
+                muted("Choisis une seule journée ou une période. L’historique inclut les ventes validées, en cours et annulées."),
+                range, summary, historyPanel, bestPanel, categoryPanel, reportStatus);
+        panel.getStyleClass().add("panel"); panel.setPadding(new Insets(20));
+        load[0].run();
+        return panel;
+    }
+
+    private VBox carteRapport(String title, String value) {
+        Label label = muted(title); Label number = sectionTitle(value);
+        VBox card = new VBox(8, label, number); card.getStyleClass().add("metric-card");
+        card.setPadding(new Insets(14)); HBox.setHgrow(card, Priority.ALWAYS); return card;
+    }
+
+    private VBox champDate(String title, DatePicker picker) {
+        Label label = new Label(title); label.getStyleClass().add("form-label");
+        VBox field = new VBox(5, label, picker); HBox.setHgrow(field, Priority.ALWAYS); return field;
+    }
+
+    private <T> TableColumn<T, String> colonneRapport(String title, java.util.function.Function<T, String> value) {
+        TableColumn<T, String> column = colonneAvecTitre(title);
+        column.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(value.apply(cell.getValue())));
+        column.setCellFactory(this::celluleAvecAide);
+        return column;
+    }
+
+    private <T> TableColumn<T, String> colonneCategorie(String title, java.util.function.Function<T, String> value) {
+        TableColumn<T, String> column = colonneAvecTitre(title);
+        column.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(value.apply(cell.getValue())));
+        column.setCellFactory(this::celluleAvecAide);
+        return column;
+    }
+
+    private TableColumn<Vente, String> colonneVenteRapport(String title,
+                                                            java.util.function.Function<Vente, String> value) {
+        TableColumn<Vente, String> column = colonneAvecTitre(title);
+        column.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(value.apply(cell.getValue())));
+        column.setCellFactory(this::celluleAvecAide);
+        return column;
     }
 
     private VBox metricCard(MetricDef definition) {
@@ -874,7 +1025,8 @@ public final class JavaFxApp extends Application {
             items.add(new NavItem("clients", Icones.CLIENTS_MENU, "Clients"));
             items.add(new NavItem("medicaments", Icones.CATALOGUE, "Catalogue médicaments"));
         }
-        items.add(new NavItem("besoins", Icones.DEMANDE, "Médicaments demandés"));
+        if (role != Role.CAISSIER)
+            items.add(new NavItem("besoins", Icones.DEMANDE, "Médicaments demandés"));
         return items;
     }
 

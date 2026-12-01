@@ -77,6 +77,11 @@ public final class MedicamentDAO {
 
     public void creer(int idUtilisateur, String nom, String description, java.math.BigDecimal prix,
                       int seuilMinimum, Date expiration, TypeProduit type) throws SQLException {
+        creer(idUtilisateur, nom, description, prix, seuilMinimum, expiration, type, null);
+    }
+
+    public void creer(int idUtilisateur, String nom, String description, java.math.BigDecimal prix,
+                      int seuilMinimum, Date expiration, TypeProduit type, String categories) throws SQLException {
         try (Connection connection = DatabaseConnection.getConnection()) {
             connection.setAutoCommit(false);
             try {
@@ -95,7 +100,7 @@ public final class MedicamentDAO {
                              seuil_minimum, date_expiration, actif, type_produit)
                         VALUES (?, ?, ?, 0, ?, ?, TRUE, ?)
                         """;
-                try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                try (PreparedStatement statement = connection.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
                     statement.setString(1, nom);
                     statement.setString(2, description);
                     statement.setBigDecimal(3, prix);
@@ -103,6 +108,10 @@ public final class MedicamentDAO {
                     statement.setDate(5, expiration);
                     statement.setString(6, type.name());
                     statement.executeUpdate();
+                    try (ResultSet keys = statement.getGeneratedKeys()) {
+                        if (!keys.next()) throw new SQLException("L’identifiant du médicament n’a pas été généré.");
+                        CategorieDAO.remplacerPourMedicament(connection, keys.getInt(1), categories);
+                    }
                 }
                 connection.commit();
             } catch (SQLException | RuntimeException exception) {
@@ -115,6 +124,12 @@ public final class MedicamentDAO {
     public void modifier(int idUtilisateur, int idMedicament, String nom, String description,
                          java.math.BigDecimal prix, int seuilMinimum, Date expiration,
                          TypeProduit type) throws SQLException {
+        modifier(idUtilisateur, idMedicament, nom, description, prix, seuilMinimum, expiration, type, null);
+    }
+
+    public void modifier(int idUtilisateur, int idMedicament, String nom, String description,
+                         java.math.BigDecimal prix, int seuilMinimum, Date expiration,
+                         TypeProduit type, String categories) throws SQLException {
         try (Connection connection = DatabaseConnection.getConnection()) {
             connection.setAutoCommit(false);
             try {
@@ -147,6 +162,7 @@ public final class MedicamentDAO {
                         throw new IllegalArgumentException("Le medicament n'existe plus.");
                     }
                 }
+                if (categories != null) CategorieDAO.remplacerPourMedicament(connection, idMedicament, categories);
                 connection.commit();
             } catch (SQLException | RuntimeException exception) {
                 connection.rollback();

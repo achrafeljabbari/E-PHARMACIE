@@ -11,11 +11,9 @@ import javafx.scene.Parent;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
-import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Dialog;
-import javafx.scene.control.DialogEvent;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
@@ -39,7 +37,6 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.ColumnConstraints;
-import javafx.event.ActionEvent;
 import javafx.stage.Stage;
 import javafx.stage.FileChooser;
 import javafx.print.PrinterJob;
@@ -133,11 +130,12 @@ public final class JavaFxModules {
 
     private Node pageMedicaments() {
         Label status = status();
-        TextField search = searchField("Nom, type ou identifiant…");
+        TextField search = searchField("Nom, catégorie, type ou identifiant…");
         TableView<Medicament> table = table(
                 column("ID", m -> m.id()),
                 column("MÉDICAMENT", Medicament::nom),
                 column("FOURNISSEURS", m -> dash(m.fournisseurs())),
+                column("CATÉGORIES", m -> m.categories().isEmpty() ? "—" : String.join(", ", m.categories())),
                 column("TYPE", m -> m.typeProduit().getLibelle()),
                 column("PRIX", m -> money(m.prixVente())),
                 column("STOCK", m -> m.quantiteDisponible()),
@@ -183,6 +181,7 @@ public final class JavaFxModules {
         expiry.getStyleClass().add("lux-input");
         ComboBox<TypeProduit> type = new ComboBox<>(); type.getItems().setAll(TypeProduit.values());
         type.setValue(item == null ? null : item.typeProduit()); type.getStyleClass().add("lux-input");
+        TextField categories = input(item == null ? "" : String.join(", ", item.categories()));
         GridPane form = formGrid();
         row(form, 0, "Nom", name); row(form, 1, "Description", description);
         row(form, 2, "Prix (DH)", price); row(form, 3, "Seuil", threshold);
@@ -190,17 +189,21 @@ public final class JavaFxModules {
         HBox.setHgrow(expiryAndType.getChildren().get(0), Priority.ALWAYS);
         HBox.setHgrow(expiryAndType.getChildren().get(1), Priority.ALWAYS);
         form.add(expiryAndType, 0, 4, 2, 1); GridPane.setHgrow(expiryAndType, Priority.ALWAYS);
+        row(form, 5, "Catégories", categories);
+        Label categoryHint = muted("Sépare plusieurs catégories par une virgule, par exemple : Antalgique, Adulte.");
+        form.add(categoryHint, 0, 6, 2, 1);
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().getButtonTypes().setAll(ButtonType.OK, ButtonType.CANCEL);
         dialog.setResultConverter(button -> button == ButtonType.OK ? button : null);
-        if (dialog.showAndWait().isEmpty()) return;
+        if (dialog.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
         String nameValue = name.getText(), descriptionValue = description.getText();
         String priceValue = price.getText(), thresholdValue = threshold.getText();
         String expiryValue = expiry.getValue() == null ? null : expiry.getValue().toString();
+        String categoryValue = categories.getText();
         TypeProduit typeValue = type.getValue();
         background(() -> {
-            if (item == null) medicaments.creer(user, nameValue, descriptionValue, priceValue, thresholdValue, expiryValue, typeValue);
-            else medicaments.modifier(user, item.id(), nameValue, descriptionValue, priceValue, thresholdValue, expiryValue, typeValue);
+            if (item == null) medicaments.creer(user, nameValue, descriptionValue, priceValue, thresholdValue, expiryValue, typeValue, categoryValue);
+            else medicaments.modifier(user, item.id(), nameValue, descriptionValue, priceValue, thresholdValue, expiryValue, typeValue, categoryValue);
             return null;
         }, ignored -> { setStatus(status, "Médicament enregistré.", false); reload.run(); afterMutation.run(); }, error -> erreur(status, error));
     }
@@ -253,7 +256,7 @@ public final class JavaFxModules {
         GridPane form = formGrid(); row(form, 0, "Nom", name); row(form, 1, "Téléphone", phone);
         row(form, 2, "E-mail", email); row(form, 3, "Adresse", address);
         dialog.getDialogPane().setContent(form); dialog.getDialogPane().getButtonTypes().setAll(ButtonType.OK, ButtonType.CANCEL);
-        if (dialog.showAndWait().isEmpty()) return;
+        if (dialog.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
         String nameValue = name.getText(), phoneValue = phone.getText();
         String emailValue = email.getText(), addressValue = address.getText();
         background(() -> {
@@ -404,7 +407,7 @@ public final class JavaFxModules {
         dialog.getDialogPane().setMinWidth(820);
         dialog.getDialogPane().setPrefSize(910, 590);
         dialog.getDialogPane().getButtonTypes().setAll(ButtonType.OK, ButtonType.CANCEL);
-        if (dialog.showAndWait().isEmpty()) return;
+        if (dialog.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
         Fournisseur f = supplier.getValue();
         if (f == null) { setStatus(status, "Recherche et sélectionne un fournisseur.", true); return; }
         List<LigneApprovisionnement> lines = new ArrayList<>();
@@ -422,7 +425,7 @@ public final class JavaFxModules {
                     setStatus(status, "Ligne " + row.number.getText() + " : complète le prix de vente et le type de la nouvelle fiche médicament.", true); return;
                 }
                 lines.add(new LigneApprovisionnement(0, row.newMedicineName, qty, cost,
-                        row.newSalePrice, row.newThreshold, row.newExpiry, row.newType));
+                        row.newSalePrice, row.newThreshold, row.newExpiry, row.newType, row.newCategories));
             } else {
                 Medicament selected = row.product.getValue();
                 lines.add(new LigneApprovisionnement(selected.id(), selected.nom(), qty, cost));
@@ -469,6 +472,7 @@ public final class JavaFxModules {
             Dialog<ButtonType> formDialog = dialog("Créer une fiche médicament");
             TextField salePrice = input("");
             TextField threshold = input("5");
+            TextField categories = input("");
             DatePicker expiry = new DatePicker(); expiry.getStyleClass().add("lux-input");
             ComboBox<TypeProduit> type = new ComboBox<>(); type.getItems().setAll(TypeProduit.values());
             type.setValue(TypeProduit.PHARMACIE); type.getStyleClass().add("lux-input");
@@ -477,11 +481,14 @@ public final class JavaFxModules {
             HBox expiryType = new HBox(12, champVente("Expiration (facultative)", expiry), champVente("Type", type));
             HBox.setHgrow(expiryType.getChildren().get(0), Priority.ALWAYS); HBox.setHgrow(expiryType.getChildren().get(1), Priority.ALWAYS);
             fields.add(expiryType, 0, 2, 2, 1); row(fields, 3, "Seuil minimum", threshold);
+            row(fields, 4, "Catégories", categories);
+            Label categoryHint = muted("Une ou plusieurs catégories, séparées par des virgules.");
+            fields.add(categoryHint, 0, 5, 2, 1);
             Label explanation = muted("Cette fiche et la commande seront enregistrées ensemble. Le stock sera ajouté à la réception.");
-            explanation.setWrapText(true); fields.add(explanation, 0, 4, 2, 1);
+            explanation.setWrapText(true); fields.add(explanation, 0, 6, 2, 1);
             formDialog.getDialogPane().setContent(fields); formDialog.getDialogPane().setMinWidth(650);
             formDialog.getDialogPane().getButtonTypes().setAll(ButtonType.OK, ButtonType.CANCEL);
-            if (formDialog.showAndWait().isEmpty()) return;
+            if (formDialog.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
             BigDecimal parsedSalePrice = decimalValide(salePrice.getText());
             Integer parsedThreshold = quantiteValide(threshold.getText());
             if (parsedSalePrice == null || parsedThreshold == null || type.getValue() == null) {
@@ -493,7 +500,7 @@ public final class JavaFxModules {
             }
             product.clear();
             row.newMedicineName = name; row.newSalePrice = parsedSalePrice; row.newThreshold = parsedThreshold;
-            row.newExpiry = expiry.getValue(); row.newType = type.getValue();
+            row.newExpiry = expiry.getValue(); row.newType = type.getValue(); row.newCategories = categories.getText();
             createNew.setText("Nouvelle fiche : " + name);
             createNew.setDisable(true);
             createNew.setVisible(true); createNew.setManaged(true);
@@ -572,7 +579,7 @@ public final class JavaFxModules {
         GridPane form = formGrid(); row(form, 0, "Nom", last); row(form, 1, "Prénom", first);
         row(form, 2, "Téléphone", phone); row(form, 3, "E-mail", email); row(form, 4, "Adresse", address);
         dialog.getDialogPane().setContent(form); dialog.getDialogPane().getButtonTypes().setAll(ButtonType.OK, ButtonType.CANCEL);
-        if (dialog.showAndWait().isEmpty()) return;
+        if (dialog.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
         String lastValue = last.getText(), firstValue = first.getText(), phoneValue = phone.getText();
         String emailValue = email.getText(), addressValue = address.getText();
         background(() -> { if (item == null) clients.creer(user, lastValue, firstValue, phoneValue, emailValue, addressValue);
@@ -666,7 +673,6 @@ public final class JavaFxModules {
     }
 
     private void editerVente(OptionsVente options, Runnable reload, Label status) {
-        Dialog<ButtonType> dialog = dialog("Nouvelle vente");
         Label formToast = new Label();
         formToast.getStyleClass().add("form-toast");
         formToast.setWrapText(true);
@@ -803,22 +809,25 @@ public final class JavaFxModules {
         form.setPadding(new Insets(17));
         BorderPane.setMargin(formToast, new Insets(0, 0, 10, 0));
         BorderPane.setMargin(totalBar, new Insets(12, 0, 0, 0));
-        ButtonType validateSale = new ButtonType("Valider la vente", ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().setContent(form);
-        dialog.getDialogPane().setPrefWidth(Math.min(900, Math.max(700, owner.getWidth() - 70)));
-        dialog.getDialogPane().setPrefHeight(Math.min(690, Math.max(480, owner.getHeight() - 100)));
-        dialog.setResizable(true);
         addSaleLine[0] = () -> ajouterLigneVente(rows, lineList, options.medicaments(), refreshTotal,
                 addSaleLine, formToast, toastTimer);
         addSaleLine[0].run();
-        dialog.getDialogPane().getButtonTypes().setAll(validateSale, ButtonType.CANCEL);
+        Button cancelSale = secondary("Annuler");
+        Button validateSale = primaryAvecIcone("Valider la vente", Icones.SAUVEGARDER);
+        HBox actions = new HBox(10, growingRegion(), cancelSale, validateSale);
+        actions.setAlignment(Pos.CENTER_RIGHT);
+        Button back = secondary("← Retour aux ventes");
+        back.setOnAction(event -> moduleLayer.getChildren().setAll(moduleHome));
+        VBox salePage = new VBox(15, new HBox(12, back, sectionTitle("Nouvelle vente")), form, actions);
+        salePage.setPadding(new Insets(8, 2, 24, 2));
+        VBox.setVgrow(form, Priority.ALWAYS);
+        moduleLayer.getChildren().setAll(salePage);
+        cancelSale.setOnAction(event -> moduleLayer.getChildren().setAll(moduleHome));
         List<LigneVente> selectedLines = new ArrayList<>();
-        dialog.addEventHandler(DialogEvent.DIALOG_SHOWN, event -> {
-            Button confirm = (Button) dialog.getDialogPane().lookupButton(validateSale);
-            confirm.addEventFilter(ActionEvent.ACTION, action -> {
+        validateSale.setOnAction(action -> {
                 if (clientMode.getSelectedToggle() == namedClientSale && selectedClient[0] == null) {
                     notifierFormulaire(formToast, toastTimer, "Recherche et sélectionne un client, ou choisis Vente comptoir.");
-                    customerSearch.requestFocus(); action.consume(); return;
+                    customerSearch.requestFocus(); return;
                 }
                 selectedLines.clear();
                 for (LigneSaisieVente line : rows) {
@@ -828,28 +837,31 @@ public final class JavaFxModules {
                     if (line.product.getValue() == null || qty == null) {
                         notifierFormulaire(formToast, toastTimer, "Complète le médicament et la quantité sur chaque ligne commencée.");
                         if (line.product.getValue() == null) line.product.requestFocus(); else line.quantity.requestFocus();
-                        action.consume(); return;
+                        return;
                     }
                     Medicament medicine = line.product.getValue();
                     if (qty > medicine.quantiteDisponible()) {
                         notifierFormulaire(formToast, toastTimer, "La quantité demandée dépasse le stock disponible pour " + medicine.nom() + ".");
-                        line.quantity.requestFocus(); action.consume(); return;
+                        line.quantity.requestFocus(); return;
                     }
                     selectedLines.add(new LigneVente(medicine.id(), medicine.nom(), qty, medicine.prixVente()));
                 }
                 if (selectedLines.isEmpty()) {
                     notifierFormulaire(formToast, toastTimer, "Ajoute au moins un médicament à la vente.");
-                    action.consume();
+                    return;
                 }
-            });
+                Integer clientId = clientMode.getSelectedToggle() == namedClientSale ? selectedClient[0].id() : null;
+                List<LigneVente> finalLines = List.copyOf(selectedLines);
+                validateSale.setDisable(true);
+                background(() -> ventes.vendre(user, clientId, finalLines),
+                        created -> {
+                            validateSale.setDisable(false);
+                            moduleLayer.getChildren().setAll(moduleHome);
+                            setStatus(status, "Vente VTE-" + created.id() + " validée — " + money(created.montantTotal()), false);
+                            reload.run(); afterMutation.run();
+                        },
+                        error -> { validateSale.setDisable(false); erreur(status, error); });
         });
-        java.util.Optional<ButtonType> result = dialog.showAndWait();
-        if (result.isEmpty() || result.get() != validateSale) return;
-        Integer clientId = clientMode.getSelectedToggle() == namedClientSale ? selectedClient[0].id() : null;
-        List<LigneVente> finalLines = List.copyOf(selectedLines);
-        background(() -> ventes.vendre(user, clientId, finalLines),
-                created -> { setStatus(status, "Vente VTE-" + created.id() + " validée — " + money(created.montantTotal()), false); reload.run(); afterMutation.run(); },
-                error -> erreur(status, error));
     }
 
     private void ajouterLigneVente(List<LigneSaisieVente> rows, VBox lineList, List<Medicament> medicines,
@@ -859,7 +871,7 @@ public final class JavaFxModules {
         Label number = new Label(String.format(java.util.Locale.ROOT, "%02d", index));
         number.getStyleClass().add("sale-line-number");
         SelecteurRecherche<Medicament> product = new SelecteurRecherche<>("Nom du médicament…", medicines,
-                m -> m.nom() + " · Fournisseur(s) : " + dash(m.fournisseurs()), m -> m.nom() + " " + m.id());
+                Medicament::nom, m -> m.nom() + " " + m.id());
         TextField quantity = new TextField();
         quantity.getStyleClass().add("lux-input");
         quantity.setText("1");
@@ -889,8 +901,7 @@ public final class JavaFxModules {
         Runnable refreshRow = () -> {
             Medicament selected = product.getValue();
             if (selected == null) details.setText("Choisis un médicament disponible");
-            else details.setText(money(selected.prixVente()) + "  ·  Stock : " + selected.quantiteDisponible()
-                    + "  ·  Fournisseur(s) : " + dash(selected.fournisseurs()));
+            else details.setText(money(selected.prixVente()) + "  ·  Stock : " + selected.quantiteDisponible());
             refreshTotal.run();
             Integer qty = quantiteValide(quantity.getText());
             if (selected != null && qty != null && qty <= selected.quantiteDisponible()
@@ -980,7 +991,7 @@ public final class JavaFxModules {
         row(form, 2, "Login", login); row(form, 3, "Téléphone", phone); row(form, 4, "E-mail", email);
         row(form, 5, "Rôle", role); row(form, 6, "Mot de passe", password);
         dialog.getDialogPane().setContent(form); dialog.getDialogPane().getButtonTypes().setAll(ButtonType.OK, ButtonType.CANCEL);
-        if (dialog.showAndWait().isEmpty()) return;
+        if (dialog.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
         char[] secret = password.getText().toCharArray();
         String nameValue = nom.getText(), firstValue = prenom.getText(), loginValue = login.getText();
         String phoneValue = phone.getText(), emailValue = email.getText(); Role roleValue = role.getValue();
@@ -990,6 +1001,7 @@ public final class JavaFxModules {
     }
 
     private Node pageBesoinsCorrige() {
+        boolean canManage = user.getRole() == Role.ASSISTANT_PHARMACIEN;
         Label status = status();
         TextField search = searchField("Nom du médicament ou statut…");
         TableView<BesoinPharmacie> table = table(
@@ -1006,15 +1018,21 @@ public final class JavaFxModules {
         Button edit = secondary("Modifier");
         Button delete = secondaryAvecIcone("Supprimer", Icones.SUPPRIMER);
         Button increment = secondaryAvecIcone("Incrémenter", Icones.AJOUTER);
+        for (Button action : List.of(add, edit, delete, increment)) {
+            action.setVisible(canManage); action.setManaged(canManage);
+        }
         edit.setDisable(true); delete.setDisable(true); increment.setDisable(true);
         table.getSelectionModel().selectedItemProperty().addListener((obs, oldItem, selected) -> {
             edit.setDisable(selected == null); delete.setDisable(selected == null); increment.setDisable(selected == null);
         });
         AtomicReference<List<Medicament>> catalogue = new AtomicReference<>(List.of());
-        add.setDisable(true);
-        background(() -> medicaments.rechercher(user, "").stream().filter(Medicament::actif).toList(),
-                rows -> { catalogue.set(rows); add.setDisable(false); },
-                error -> { add.setDisable(false); erreur(status, error); });
+        add.setDisable(!canManage);
+        if (canManage) {
+            add.setDisable(true);
+            background(() -> medicaments.rechercher(user, "").stream().filter(Medicament::actif).toList(),
+                    rows -> { catalogue.set(rows); add.setDisable(false); },
+                    error -> { add.setDisable(false); erreur(status, error); });
+        }
         Runnable[] load = {() -> background(() -> besoins.lister(user, search.getText()), rows -> {
             table.getItems().setAll(rows);
             setStatus(status, rows.size() + " demande(s) visibles.", false);
@@ -1040,8 +1058,11 @@ public final class JavaFxModules {
         Button find = boutonRecherche(); find.setOnAction(event -> load[0].run()); search.setOnAction(event -> load[0].run());
         Button refresh = boutonActualiser(); refresh.setOnAction(event -> load[0].run());
         load[0].run();
-        return modulePage("Médicaments demandés", "Note les produits recherchés par les clients lorsqu’ils sont absents du stock.",
-                new HBox(9, search, find, refresh), new HBox(9, add, edit, delete, increment), table, status);
+        HBox actions = canManage ? new HBox(9, add, edit, delete, increment) : new HBox(9);
+        return modulePage("Médicaments demandés", canManage
+                        ? "Consulte et actualise les demandes faites par les clients."
+                        : "Consultation des médicaments demandés et de leur fréquence.",
+                new HBox(9, search, find, refresh), actions, table, status);
     }
 
     private void editerBesoinCorrige(BesoinPharmacie item, List<Medicament> catalogue, Runnable reload, Label status) {
@@ -1084,7 +1105,7 @@ public final class JavaFxModules {
         dialog.getDialogPane().setMinWidth(760);
         dialog.getDialogPane().setPrefSize(800, 420);
         dialog.getDialogPane().getButtonTypes().setAll(ButtonType.OK, ButtonType.CANCEL);
-        if (dialog.showAndWait().isEmpty()) return;
+        if (dialog.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
         background(() -> {
             if (item == null) return besoins.soumettre(user, medicine.getText());
             besoins.modifier(user, item.id(), medicine.getText());
@@ -1472,6 +1493,7 @@ public final class JavaFxModules {
         private int newThreshold;
         private java.time.LocalDate newExpiry;
         private TypeProduit newType;
+        private String newCategories;
 
         private LigneSaisieAppro(Label number, SelecteurRecherche<Medicament> product,
                                  TextField quantity, TextField cost, Button remove) {

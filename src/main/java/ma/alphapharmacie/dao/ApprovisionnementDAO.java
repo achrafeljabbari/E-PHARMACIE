@@ -181,6 +181,7 @@ public final class ApprovisionnementDAO {
                                 idMedicament = keys.getInt(1);
                             }
                         }
+                        CategorieDAO.remplacerPourMedicament(connection, idMedicament, ligne.categoriesNouvelles());
                         identifiants.put(ligne, idMedicament);
                     } else {
                         verifierMedicamentActif(connection, ligne.idMedicament());

@@ -1,6 +1,7 @@
 package ma.alphapharmacie.service;
 
 import ma.alphapharmacie.dao.ApprovisionnementDAO;
+import ma.alphapharmacie.dao.CategorieDAO;
 import ma.alphapharmacie.dao.FournisseurDAO;
 import ma.alphapharmacie.dao.MedicamentDAO;
 import ma.alphapharmacie.model.Approvisionnement;
@@ -125,7 +126,8 @@ public final class GestionApprovisionnementsService {
                 new LigneApprovisionnement(ligne.idMedicament(), ligne.nomMedicament(),
                         ligne.quantite(), ligne.coutUnitaire().setScale(2, RoundingMode.UNNECESSARY),
                         ligne.prixVenteNouveau() == null ? null : ligne.prixVenteNouveau().setScale(2, RoundingMode.UNNECESSARY),
-                        ligne.seuilMinimumNouveau(), ligne.dateExpirationNouvelle(), ligne.typeNouveau()))
+                        ligne.seuilMinimumNouveau(), ligne.dateExpirationNouvelle(), ligne.typeNouveau(),
+                        CategorieDAO.normaliserSaisie(ligne.categoriesNouvelles())))
                 .toList();
         approvisionnementDAO.creer(utilisateur.getIdUtilisateur(), idFournisseur, normalisees, total);
     }
