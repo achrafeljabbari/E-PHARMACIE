@@ -28,7 +28,6 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.ColumnConstraints;
-import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -374,7 +373,6 @@ public final class JavaFxApp extends Application {
         collapse.setGraphic(Icones.creer(Icones.MENU_REPLIER, 19, "sidebar-toggle-icon"));
         collapse.getStyleClass().add("sidebar-toggle");
         collapse.setTooltip(new Tooltip(sidebarCollapsed ? "Agrandir le menu" : "Réduire le menu"));
-        StackPane.setAlignment(collapse, Pos.CENTER_RIGHT);
         brand.setPrefHeight(88);
         brand.setMinHeight(88);
         brand.setMaxHeight(88);
@@ -467,8 +465,8 @@ public final class JavaFxApp extends Application {
         sidebarFrame.setMinWidth(82);
         sidebarFrame.setPrefWidth(sidebarCollapsed ? 82 : largeurSidebarOuverte);
         sidebarFrame.setMaxWidth(460);
-        StackPane.setAlignment(collapse, Pos.CENTER_RIGHT);
-        StackPane.setMargin(collapse, new Insets(0, -18, 0, 0));
+        StackPane.setAlignment(collapse, Pos.TOP_RIGHT);
+        StackPane.setMargin(collapse, new Insets(32, -18, 0, 0));
         sidebarFrame.widthProperty().addListener((obs, oldWidth, newWidth) -> {
             if (animationSidebar) return;
             if (newWidth.doubleValue() < 150 && !sidebarCollapsed) setSidebarCollapsed(true, false);
@@ -710,6 +708,7 @@ public final class JavaFxApp extends Application {
         Button month = new Button("30 jours");
         Button apply = new Button("Afficher la période");
         apply.getStyleClass().add("primary-button");
+        apply.setMinWidth(210); apply.setPrefWidth(230);
         day.getStyleClass().add("secondary-button"); week.getStyleClass().add("secondary-button");
         month.getStyleClass().add("secondary-button");
         for (Button button : new Button[]{day, week, month, apply}) {
@@ -790,13 +789,30 @@ public final class JavaFxApp extends Application {
         month.setOnAction(event -> periode.setRange(LocalDate.now().minusDays(29), LocalDate.now()));
         apply.setOnAction(event -> load[0].run());
         HBox presets = new HBox(12, day, week, month);
-        presets.setAlignment(Pos.BOTTOM_LEFT);
-        FlowPane range = new FlowPane(20, 12, periode, presets, apply);
+        presets.setAlignment(Pos.CENTER);
+        presets.setMaxWidth(Double.MAX_VALUE);
+        Region flexible = new Region();
+        HBox.setHgrow(flexible, Priority.ALWAYS);
+        HBox dateActions = new HBox(16, periode, flexible, apply);
+        dateActions.setAlignment(Pos.BOTTOM_LEFT);
+        VBox range = new VBox(14, dateActions, presets);
         range.setAlignment(Pos.CENTER_LEFT);
+        range.setFillWidth(true);
         range.setMaxWidth(Double.MAX_VALUE);
-        range.widthProperty().addListener((obs, oldWidth, newWidth) ->
-                Platform.runLater(() -> repartirEspaceFiltres(range)));
-        Platform.runLater(() -> repartirEspaceFiltres(range));
+        HBox applyRow = new HBox(apply);
+        applyRow.setAlignment(Pos.CENTER_RIGHT);
+        Runnable arrangerFiltres = () -> {
+            boolean compact = range.getWidth() < periode.prefWidth(-1) + apply.prefWidth(-1) + 16;
+            if (compact) {
+                dateActions.getChildren().setAll(periode);
+                range.getChildren().setAll(dateActions, applyRow, presets);
+            } else {
+                dateActions.getChildren().setAll(periode, flexible, apply);
+                range.getChildren().setAll(dateActions, presets);
+            }
+        };
+        range.widthProperty().addListener((obs, oldWidth, newWidth) -> Platform.runLater(arrangerFiltres));
+        Platform.runLater(arrangerFiltres);
         VBox historyPanel = new VBox(10, titreAvecIcone(Icones.HISTORIQUE_ACTIVITE, "Historique des activités"), history);
         historyPanel.getStyleClass().add("panel"); historyPanel.setPadding(new Insets(16));
         VBox bestPanel = new VBox(10, titreAvecIcone(Icones.BEST_SELLER, "Meilleures ventes"), bestSellers);
@@ -809,15 +825,6 @@ public final class JavaFxApp extends Application {
         panel.getStyleClass().add("panel"); panel.setPadding(new Insets(20));
         load[0].run();
         return panel;
-    }
-
-    private void repartirEspaceFiltres(FlowPane range) {
-        if (range.getChildren().size() < 2 || range.getWidth() <= 0) return;
-        double contenu = range.getWidth() - range.getInsets().getLeft() - range.getInsets().getRight();
-        double largeurNaturelle = range.getChildren().stream().mapToDouble(node -> node.prefWidth(-1)).sum();
-        double espaces = range.getChildren().size() - 1;
-        double libre = contenu - largeurNaturelle;
-        range.setHgap(libre >= espaces * 14 ? libre / espaces : 14);
     }
 
     private VBox carteRapport(String title, String value) {

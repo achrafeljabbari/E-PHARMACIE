@@ -45,6 +45,7 @@ public final class JavaFxDateRangePicker extends HBox {
         getStyleClass().add("date-range-picker");
         setSpacing(16);
         setAlignment(Pos.BOTTOM_LEFT);
+        setMaxWidth(Double.MAX_VALUE);
         getChildren().addAll(dateField("Du", startValue), dateField("Au", endValue));
         popup.setAutoHide(true);
         popup.setHideOnEscape(true);
@@ -96,8 +97,8 @@ public final class JavaFxDateRangePicker extends HBox {
         calendarButton.setOnAction(event -> ouvrirCalendrier(title.equals("Au"), field));
         field.setOnMouseClicked(event -> ouvrirCalendrier(title.equals("Au"), field));
         VBox wrapper = new VBox(5, label, field);
-        wrapper.setPrefWidth(212);
-        wrapper.setMinWidth(190);
+        wrapper.setPrefWidth(265);
+        wrapper.setMinWidth(140);
         HBox.setHgrow(wrapper, Priority.ALWAYS);
         return wrapper;
     }
