@@ -24,8 +24,10 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -39,6 +41,7 @@ import javafx.stage.Stage;
 import javafx.stage.Screen;
 import javafx.stage.StageStyle;
 import javafx.util.Duration;
+import javafx.util.StringConverter;
 import ma.alphapharmacie.dao.TableauBordDAO;
 import ma.alphapharmacie.dao.UtilisateurDAO;
 import ma.alphapharmacie.dao.ApprovisionnementDAO;
@@ -106,6 +109,8 @@ public final class JavaFxApp extends Application {
     private long indicateursRequest;
     private long activiteRequest;
     private long rapportRequest;
+    private boolean sidebarCollapsed;
+    private String pageActive = "dashboard";
 
     @Override
     public void start(Stage primaryStage) {
@@ -115,7 +120,7 @@ public final class JavaFxApp extends Application {
         stage.setTitle("ALPHA PHARMACIE");
         stage.setResizable(true);
         javafx.geometry.Rectangle2D screen = Screen.getPrimary().getVisualBounds();
-        stage.setMinWidth(Math.min(860, screen.getWidth() * 0.78));
+        stage.setMinWidth(Math.min(760, screen.getWidth() * 0.88));
         stage.setMinHeight(Math.min(560, screen.getHeight() * 0.75));
         VBox loading = new VBox(13, heading("ALPHA PHARMACIE"),
                 muted("Connexion à la base de données…"));
@@ -341,13 +346,25 @@ public final class JavaFxApp extends Application {
     private VBox creerSidebar(Utilisateur user) {
         VBox sidebar = new VBox(8);
         sidebar.getStyleClass().add("sidebar");
-        sidebar.setPrefWidth(292);
-        sidebar.setMinWidth(268);
+        sidebar.setPrefWidth(sidebarCollapsed ? 82 : 292);
+        sidebar.setMinWidth(sidebarCollapsed ? 82 : 268);
         sidebar.setMaxWidth(340);
         sidebar.setPadding(new Insets(24, 14, 18, 14));
         sidebar.setFillWidth(true);
 
-        StackPane brand = new StackPane(logoImage(220, true));
+        ImageView brandLogo = logoImage(sidebarCollapsed ? 48 : 220, true);
+        StackPane brand = new StackPane(brandLogo);
+        brand.setAlignment(brandLogo, sidebarCollapsed ? Pos.CENTER : Pos.CENTER_LEFT);
+        Button collapse = new Button(sidebarCollapsed ? "›" : "‹");
+        collapse.getStyleClass().add("sidebar-toggle");
+        collapse.setTooltip(new Tooltip(sidebarCollapsed ? "Agrandir le menu" : "Réduire le menu"));
+        StackPane.setAlignment(collapse, Pos.TOP_RIGHT);
+        brand.getChildren().add(collapse);
+        collapse.setOnAction(event -> {
+            sidebarCollapsed = !sidebarCollapsed;
+            afficherEspace(user);
+            afficherPage(pageActive, user);
+        });
         brand.setPrefHeight(88);
         brand.setMinHeight(88);
         brand.setMaxHeight(88);
@@ -355,6 +372,8 @@ public final class JavaFxApp extends Application {
         Label workspace = sidebarLabel("ESPACE DE TRAVAIL");
         Label menuTitle = sidebarLabel("MENU PRINCIPAL");
         menuTitle.setPadding(new Insets(17, 8, 5, 8));
+        workspace.setVisible(!sidebarCollapsed); workspace.setManaged(!sidebarCollapsed);
+        menuTitle.setVisible(!sidebarCollapsed); menuTitle.setManaged(!sidebarCollapsed);
 
         VBox nav = new VBox(5);
         for (NavItem item : navigation(user.getRole())) {
@@ -365,28 +384,39 @@ public final class JavaFxApp extends Application {
                     : navGlyph(item.icon());
             Label text = new Label(item.label()); text.getStyleClass().add("nav-label");
             HBox row = new HBox(12, icon, text);
-            row.setAlignment(Pos.CENTER_LEFT);
+            row.setAlignment(sidebarCollapsed ? Pos.CENTER : Pos.CENTER_LEFT);
             button.setGraphic(row);
             button.setMaxWidth(Double.MAX_VALUE);
-            if (item.id().equals("dashboard")) button.getStyleClass().add("active");
+            if (sidebarCollapsed) {
+                text.setVisible(false); text.setManaged(false);
+                button.setTooltip(new Tooltip(item.label()));
+                button.setStyle("-fx-alignment: center; -fx-padding: 0;");
+            }
+            if (item.id().equals(pageActive)) button.getStyleClass().add("active");
             button.setOnAction(event -> {
                 for (Node child : nav.getChildren()) child.getStyleClass().remove("active");
                 button.getStyleClass().add("active");
-                    afficherPage(item.id(), user);
+                pageActive = item.id();
+                afficherPage(item.id(), user);
             });
             nav.getChildren().add(button);
         }
         Region spacer = new Region(); VBox.setVgrow(spacer, Priority.ALWAYS);
-        Button logout = new Button("Se déconnecter");
+        Button logout = new Button(sidebarCollapsed ? "" : "Se déconnecter");
         logout.setGraphic(Icones.creer(Icones.DECONNEXION, 16, "logout-svg-icon"));
         logout.setGraphicTextGap(9);
         logout.getStyleClass().add("logout-button");
         logout.setMaxWidth(Double.MAX_VALUE);
+        if (sidebarCollapsed) {
+            logout.setTooltip(new Tooltip("Se déconnecter"));
+            logout.setStyle("-fx-alignment: center; -fx-padding: 10 0;");
+        }
         logout.setOnAction(event -> afficherConnexion(null));
-        HBox profile = new HBox(10, avatar(initiales(user)),
-                new VBox(2, whiteRole(user.getPrenom() + " " + user.getNom()), paleBrand(user.getRole().getLibelle())));
+        VBox identity = new VBox(2, whiteRole(user.getPrenom() + " " + user.getNom()), paleBrand(user.getRole().getLibelle()));
+        identity.setVisible(!sidebarCollapsed); identity.setManaged(!sidebarCollapsed);
+        HBox profile = new HBox(10, avatar(initiales(user)), identity);
         profile.getStyleClass().add("profile-block");
-        profile.setAlignment(Pos.CENTER_LEFT);
+        profile.setAlignment(sidebarCollapsed ? Pos.CENTER : Pos.CENTER_LEFT);
         VBox.setMargin(profile, new Insets(7, 0, 3, 0));
 
         sidebar.getChildren().addAll(brand, workspace, menuTitle, nav, spacer, logout, profile);
@@ -597,7 +627,7 @@ public final class JavaFxApp extends Application {
     private VBox creerRapportPeriode(Utilisateur user) {
         DatePicker debut = new DatePicker(LocalDate.now());
         DatePicker fin = new DatePicker(LocalDate.now());
-        debut.getStyleClass().add("lux-input"); fin.getStyleClass().add("lux-input");
+        preparerDatePicker(debut); preparerDatePicker(fin);
         Button day = new Button("Aujourd’hui");
         Button week = new Button("7 jours");
         Button month = new Button("30 jours");
@@ -619,6 +649,7 @@ public final class JavaFxApp extends Application {
                 colonneVenteRapport("STATUT", Vente::statut),
                 colonneVenteRapport("RÉALISÉE PAR", Vente::loginUtilisateur));
         history.setPrefHeight(260);
+        LargeurColonnes.suivre(history);
         TableView<StatistiqueProduitVendu> bestSellers = new TableView<>();
         bestSellers.getStyleClass().add("lux-table");
         bestSellers.getColumns().addAll(
@@ -627,6 +658,7 @@ public final class JavaFxApp extends Application {
                 colonneRapport("UNITÉS VENDUES", row -> Long.toString(row.unites())),
                 colonneRapport("CHIFFRE D’AFFAIRES", row -> money(row.chiffreAffaires())));
         bestSellers.setPrefHeight(260);
+        LargeurColonnes.suivre(bestSellers);
         TableView<StatistiqueCategorieVente> categorySales = new TableView<>();
         categorySales.getStyleClass().add("lux-table");
         categorySales.getColumns().addAll(
@@ -634,6 +666,7 @@ public final class JavaFxApp extends Application {
                 colonneCategorie("UNITÉS VENDUES", row -> Long.toString(row.unites())),
                 colonneCategorie("CHIFFRE D’AFFAIRES", row -> money(row.chiffreAffaires())));
         categorySales.setPrefHeight(260);
+        LargeurColonnes.suivre(categorySales);
         Label reportStatus = muted("Sélectionne un jour ou une période pour afficher son historique.");
         Button[] controls = {day, week, month, apply};
         Runnable[] load = {() -> {
@@ -675,7 +708,7 @@ public final class JavaFxApp extends Application {
         week.setOnAction(event -> { debut.setValue(LocalDate.now().minusDays(6)); fin.setValue(LocalDate.now()); load[0].run(); });
         month.setOnAction(event -> { debut.setValue(LocalDate.now().minusDays(29)); fin.setValue(LocalDate.now()); load[0].run(); });
         apply.setOnAction(event -> load[0].run());
-        HBox range = new HBox(10, champDate("Du", debut), champDate("Au", fin), day, week, month, apply);
+        FlowPane range = new FlowPane(10, 8, champDate("Du", debut), champDate("Au", fin), day, week, month, apply);
         range.setAlignment(Pos.CENTER_LEFT);
         VBox historyPanel = new VBox(10, sectionTitle("Historique des activités"), history);
         historyPanel.getStyleClass().add("panel"); historyPanel.setPadding(new Insets(16));
@@ -700,7 +733,21 @@ public final class JavaFxApp extends Application {
 
     private VBox champDate(String title, DatePicker picker) {
         Label label = new Label(title); label.getStyleClass().add("form-label");
-        VBox field = new VBox(5, label, picker); HBox.setHgrow(field, Priority.ALWAYS); return field;
+        VBox field = new VBox(5, label, picker); field.setPrefWidth(170); field.setMinWidth(145); return field;
+    }
+
+    private void preparerDatePicker(DatePicker picker) {
+        picker.getStyleClass().addAll("lux-input", "lux-date-picker");
+        picker.setPromptText("jj/mm/aaaa");
+        picker.setConverter(new StringConverter<>() {
+            private final DateTimeFormatter format = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+            @Override public String toString(LocalDate date) { return date == null ? "" : format.format(date); }
+            @Override public LocalDate fromString(String text) {
+                if (text == null || text.isBlank()) return null;
+                try { return LocalDate.parse(text.trim(), format); }
+                catch (RuntimeException ignored) { return null; }
+            }
+        });
     }
 
     private <T> TableColumn<T, String> colonneRapport(String title, java.util.function.Function<T, String> value) {

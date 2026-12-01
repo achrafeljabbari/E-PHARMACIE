@@ -135,6 +135,13 @@
 .profile-name { -fx-text-fill: #252525; -fx-font-size: 14px; -fx-font-weight: 700; }
 .profile-role { -fx-text-fill: #66564c; -fx-font-size: 12px; }
 .profile-chevron { -fx-text-fill: #66564c; -fx-font-size: 16px; -fx-font-weight: 700; }
+.sidebar-toggle {
+    -fx-background-color: white; -fx-border-color: #ece7e3; -fx-border-radius: 9;
+    -fx-background-radius: 9; -fx-text-fill: #57483f; -fx-font-size: 19px;
+    -fx-font-weight: 700; -fx-min-width: 30px; -fx-min-height: 30px;
+    -fx-max-width: 30px; -fx-max-height: 30px; -fx-padding: 0; -fx-cursor: hand;
+}
+.sidebar-toggle:hover { -fx-background-color: #fff1e7; -fx-border-color: #f1c4a5; }
 .profile-trigger {
     -fx-background-color: white;
     -fx-background-radius: 14;
@@ -211,6 +218,8 @@
 .lux-table .scroll-bar:horizontal { -fx-pref-height: 13px; }
 .lux-table .scroll-bar:vertical { -fx-background-color: transparent; -fx-opacity: 0; -fx-pref-width: 0; -fx-min-width: 0; -fx-max-width: 0; -fx-padding: 0; }
 .lux-table .scroll-bar:horizontal .thumb { -fx-background-color: #c9c5c2; -fx-background-radius: 8; }
+.icon-only-button { -fx-padding: 0; -fx-alignment: center; }
+.back-button { -fx-background-radius: 12; -fx-border-radius: 12; }
 .status-muted { -fx-text-fill: #66564c; -fx-font-size: 13px; }
 .footer { -fx-text-fill: #66564c; -fx-font-size: 12px; }
 .module-page { -fx-background-color: transparent; }
@@ -220,6 +229,35 @@
 }
 .lux-input:focused, .module-page .text-field:focused, .module-page .combo-box:focused,
 .module-page .date-picker:focused, .module-page .text-area:focused { -fx-border-color: #f48b45; }
+.lux-date-picker {
+    -fx-background-color: #ffffff; -fx-background-radius: 11; -fx-border-color: #e6e1dd;
+    -fx-border-radius: 11; -fx-padding: 0; -fx-pref-height: 44px; -fx-min-height: 42px;
+}
+.lux-date-picker:focused, .lux-date-picker:showing { -fx-border-color: #f47b3d; -fx-effect: dropshadow(gaussian, rgba(244,123,61,0.14), 9, 0, 0, 2); }
+.lux-date-picker > .text-field {
+    -fx-background-color: transparent; -fx-background-radius: 11 0 0 11; -fx-border-color: transparent;
+    -fx-text-fill: #302923; -fx-font-family: "Outfit", "Arial"; -fx-font-size: 14px;
+    -fx-padding: 0 12px;
+}
+.lux-date-picker > .arrow-button {
+    -fx-background-color: #fff2e8; -fx-background-radius: 0 10 10 0; -fx-border-color: transparent transparent transparent #f3e1d4;
+    -fx-padding: 0 13px; -fx-cursor: hand;
+}
+.lux-date-picker > .arrow-button:hover { -fx-background-color: #ffe4d2; }
+.lux-date-picker > .arrow-button > .arrow { -fx-background-color: #c95c23; }
+.date-picker-popup { -fx-background-color: white; -fx-background-radius: 13; -fx-border-color: #eee4dc; -fx-border-radius: 13; -fx-effect: dropshadow(gaussian, rgba(30,20,15,0.18), 18, 0, 0, 6); }
+.date-picker-popup > .month-year-pane { -fx-background-color: #231f1e; -fx-background-radius: 12 12 0 0; -fx-padding: 10px; }
+.date-picker-popup > .month-year-pane .label { -fx-text-fill: white; -fx-font-family: "Outfit", "Arial"; -fx-font-size: 14px; -fx-font-weight: 600; }
+.date-picker-popup > .month-year-pane .spinner .button { -fx-background-color: transparent; -fx-background-radius: 7; }
+.date-picker-popup > .month-year-pane .spinner .button:hover { -fx-background-color: #403832; }
+.date-picker-popup > .month-year-pane .spinner .button .left-arrow,
+.date-picker-popup > .month-year-pane .spinner .button .right-arrow { -fx-background-color: #f47b3d; }
+.date-picker-popup > .calendar-grid { -fx-background-color: white; -fx-padding: 8px; }
+.date-picker-popup > * > .day-cell { -fx-background-color: white; -fx-background-radius: 8; -fx-text-fill: #332923; -fx-font-family: "Outfit", "Arial"; -fx-font-size: 13px; }
+.date-picker-popup > * > .day-cell:hover { -fx-background-color: #fff0e5; }
+.date-picker-popup > * > .day-cell:selected { -fx-background-color: #f36a2d; -fx-text-fill: white; }
+.date-picker-popup > * > .day-cell:today { -fx-border-color: #f36a2d; -fx-border-radius: 8; }
+.date-picker-popup > * > .day-cell:previous-month, .date-picker-popup > * > .day-cell:next-month { -fx-text-fill: #a59b94; }
 .lux-dialog { -fx-background-color: white; }
 .lux-dialog .header-panel { -fx-background-color: #f7f7f7; }
 .lux-dialog .header-panel .label { -fx-font-family: "Cabinet Grotesk", "Outfit", "Arial"; -fx-text-fill: #151515; -fx-font-size: 22px; -fx-font-weight: 600; }

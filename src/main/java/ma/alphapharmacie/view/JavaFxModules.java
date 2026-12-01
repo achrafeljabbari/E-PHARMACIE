@@ -26,6 +26,7 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.cell.ComboBoxTableCell;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.GridPane;
@@ -178,7 +179,7 @@ public final class JavaFxModules {
         TextField price = input(item == null ? "" : item.prixVente().toPlainString());
         TextField threshold = input(item == null ? "" : Integer.toString(item.seuilMinimum()));
         DatePicker expiry = new DatePicker(item == null ? null : item.dateExpiration());
-        expiry.getStyleClass().add("lux-input");
+        expiry.getStyleClass().addAll("lux-input", "lux-date-picker");
         ComboBox<TypeProduit> type = new ComboBox<>(); type.getItems().setAll(TypeProduit.values());
         type.setValue(item == null ? null : item.typeProduit()); type.getStyleClass().add("lux-input");
         TextField categories = input(item == null ? "" : String.join(", ", item.categories()));
@@ -473,7 +474,7 @@ public final class JavaFxModules {
             TextField salePrice = input("");
             TextField threshold = input("5");
             TextField categories = input("");
-            DatePicker expiry = new DatePicker(); expiry.getStyleClass().add("lux-input");
+            DatePicker expiry = new DatePicker(); expiry.getStyleClass().addAll("lux-input", "lux-date-picker");
             ComboBox<TypeProduit> type = new ComboBox<>(); type.getItems().setAll(TypeProduit.values());
             type.setValue(TypeProduit.PHARMACIE); type.getStyleClass().add("lux-input");
             GridPane fields = formGrid();
@@ -816,7 +817,7 @@ public final class JavaFxModules {
         Button validateSale = primaryAvecIcone("Valider la vente", Icones.SAUVEGARDER);
         HBox actions = new HBox(10, growingRegion(), cancelSale, validateSale);
         actions.setAlignment(Pos.CENTER_RIGHT);
-        Button back = secondary("← Retour aux ventes");
+        Button back = boutonRetour("Retour aux ventes");
         back.setOnAction(event -> moduleLayer.getChildren().setAll(moduleHome));
         VBox salePage = new VBox(15, new HBox(12, back, sectionTitle("Nouvelle vente")), form, actions);
         salePage.setPadding(new Insets(8, 2, 24, 2));
@@ -1124,7 +1125,7 @@ public final class JavaFxModules {
     }
 
     private void afficherStatistiquesFournisseur(Fournisseur fournisseur, FournisseurStatistiques stats) {
-        Button back = secondary("← Retour à la liste");
+        Button back = boutonRetour("Retour à la liste des fournisseurs");
         back.setOnAction(event -> moduleLayer.getChildren().setAll(moduleHome));
         VBox content = new VBox(16, back, sectionTitle("Fournisseur — " + stats.nom()),
                 panneauStatistiques(new String[]{"Téléphone", "E-mail", "Adresse"},
@@ -1140,7 +1141,7 @@ public final class JavaFxModules {
     }
 
     private void afficherDetailsAppro(Approvisionnement order, List<LigneApprovisionnement> lines) {
-        Button back = secondary("← Retour aux approvisionnements");
+        Button back = boutonRetour("Retour aux approvisionnements");
         back.setOnAction(event -> moduleLayer.getChildren().setAll(moduleHome));
         String date = order.date() == null ? "—" : order.date().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
         VBox content = new VBox(16, back, sectionTitle("APP-" + order.id() + " — " + order.nomFournisseur()),
@@ -1159,7 +1160,7 @@ public final class JavaFxModules {
     }
 
     private void afficherStatistiquesEmploye(PerformanceEmploye employee) {
-        Button back = secondary("← Retour aux utilisateurs");
+        Button back = boutonRetour("Retour aux utilisateurs");
         back.setOnAction(event -> moduleLayer.getChildren().setAll(moduleHome));
         VBox content = new VBox(16, back, sectionTitle("Statistiques — " + employee.nom()),
                 panneauStatistiques(new String[]{"Rôle", "Ventes validées", "Chiffre d’affaires", "Clients enregistrés"},
@@ -1390,6 +1391,15 @@ public final class JavaFxModules {
     private TextField searchField(String prompt) { TextField field = input(""); field.setPromptText(prompt); field.setPrefWidth(300); return field; }
     private Button primary(String label) { Button button = new Button(label); button.getStyleClass().add("primary-button"); return button; }
     private Button secondary(String label) { Button button = new Button(label); button.getStyleClass().add("secondary-button"); return button; }
+    private Button boutonRetour(String aide) {
+        Button button = new Button();
+        button.setGraphic(Icones.creer(Icones.RETOUR, 20, "button-svg-icon"));
+        button.setTooltip(new Tooltip(aide));
+        button.setAccessibleText(aide);
+        button.getStyleClass().addAll("secondary-button", "icon-only-button", "back-button");
+        button.setMinSize(42, 42); button.setPrefSize(42, 42); button.setMaxSize(42, 42);
+        return button;
+    }
     private Button secondaryAvecIcone(String label, String icone) {
         Button button = secondary(label);
         button.setGraphic(Icones.creer(icone, 17, "button-svg-icon"));

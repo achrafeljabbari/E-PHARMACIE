@@ -30,6 +30,7 @@ public final class Icones {
     public static final String SAUVEGARDER = "sauvegarder";
     public static final String BEST_SELLER = "best-seller";
     public static final String CATEGORIE = "categorie";
+    public static final String RETOUR = "retour";
 
     private Icones() { }
 
@@ -41,7 +42,8 @@ public final class Icones {
                 || AJOUTER.equals(nom) || FOURNISSEUR.equals(nom)
                 || APPROVISIONNEMENT.equals(nom) || UTILISATEUR.equals(nom) || TELECHARGER.equals(nom)
                 || IMPRIMER.equals(nom) || SUPPRIMER.equals(nom) || RECHERCHER.equals(nom)
-                || SAUVEGARDER.equals(nom) || BEST_SELLER.equals(nom) || CATEGORIE.equals(nom);
+                || SAUVEGARDER.equals(nom) || BEST_SELLER.equals(nom) || CATEGORIE.equals(nom)
+                || RETOUR.equals(nom);
     }
 
     public static Node creer(String nom, double taille, String classe) {
@@ -71,6 +73,7 @@ public final class Icones {
             case SAUVEGARDER -> "M21,7V19q0,.82-.59,1.41T19,21H5q-.83,0-1.41-.59T3,19V5Q3,4.17 3.59,3.59T5,3H17l4,4ZM19,7.85L16.15,5H5V19H19V7.85ZM14.12,17.13Q15,16.25 15,15t-.88-2.13T12,12t-2.12,.88T9,15t.88,2.13T12,18t2.12-.87ZM6,10h9V6H6v4Z";
             case BEST_SELLER -> "M5,20V18H19v2H5Zm0-3.5L3.73,8.48q-.05,0-.11,.01T3.5,8.5q-.63,0-1.06-.44T2,7t.44-1.06T3.5,5.5t1.06,.44T5,7q0,.18-.04,.32T4.88,7.6L8,9l3.13-4.28q-.27-.2-.45-.52T10.5,3.5q0-.63 .44-1.06T12,2t1.06,.44T13.5,3.5q0,.38-.17,.7T12.88,4.72L16,9l3.13-1.4q-.05-.13-.09-.27T19,7q0-.63 .44-1.06T20.5,5.5t1.06,.44T22,7t-.44,1.06T20.5,8.5q-.05,0-.11-.01t-.11-.01L19,16.5H5Zm1.7-2H17.3l.65-4.18-2.62,1.15L12,6.9 8.68,11.48 6.05,10.33 6.7,14.5Z";
             case CATEGORIE -> "M15.19,18.69q1.31-1.31 1.31-3.19t-1.31-3.19T12,11 8.81,12.31 7.5,15.5t1.31,3.19T12,20t3.19-1.31ZM9.08,9.7q.5-.28 1.06-.44t1.14-.21L8.75,4H6.25l2.83,5.7Zm5.85,0L17.78,4h-2.53L13.13,8.25l.47,.95q.35,.1 .67,.21t.66,.29ZM6.4,18.8q-.42-.73-.66-1.56T5.5,15.5t.24-1.74T6.4,12.2q-1.05,.35-1.73,1.24T4,15.5t.67,2.06T6.4,18.8Zm11.2,0q1.05-.35 1.73-1.24T20,15.5t-.67-2.06T17.6,12.2q.43,.72 .66,1.56T18.5,15.5t-.24,1.74-.66,1.56ZM12,22q-1.05,0-1.91-.29T8.4,20.93q-.22,.05-.45,.06T7.48,21Q5.2,21 3.6,19.4T2,15.53q0-2.18 1.45-3.73t3.58-1.72L3,2h7l2,4 2-4h7l-4,8.02q2.13,.2 3.56,1.75T22,15.5q0,2.3-1.6,3.9T16.5,21q-.22,0-.46-.01t-.46-.06q-.78,.5-1.68,.79T12,22Zm0-6.5Z";
+            case RETOUR -> "M7.83,13l5.6,5.6L12,20L4,12l8-8l1.43,1.4L7.83,11H20v2H7.83Z";
             default -> throw new IllegalArgumentException("Icône inconnue : " + nom);
         });
         double echelle = taille / 24.0;

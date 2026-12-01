@@ -26,6 +26,7 @@ public final class LargeurColonnes {
         table.getProperties().put(TIMER_KEY, timer);
         table.widthProperty().addListener((observable, oldWidth, newWidth) -> timer.playFromStart());
         table.getItems().addListener((ListChangeListener<T>) change -> timer.playFromStart());
+        table.getColumns().addListener((ListChangeListener<TableColumn<T, ?>>) change -> timer.playFromStart());
         Platform.runLater(timer::playFromStart);
     }
 
@@ -37,7 +38,6 @@ public final class LargeurColonnes {
 
         double[] minimums = new double[columns.size()];
         double[] souhaites = new double[columns.size()];
-        double sommeMin = 0;
         double sommeSouhaitee = 0;
         for (int i = 0; i < columns.size(); i++) {
             TableColumn<T, ?> column = columns.get(i);
@@ -45,9 +45,7 @@ public final class LargeurColonnes {
                     ? label.getText() : column.getText();
             double largeurTitre = largeur(header);
             double largeurContenu = largeurTitre;
-            int compteur = 0;
             for (T item : table.getItems()) {
-                if (compteur++ >= 200) break;
                 try {
                     Object value = column.getCellData(item);
                     if (value != null) largeurContenu = Math.max(largeurContenu, largeur(String.valueOf(value)));
@@ -55,40 +53,31 @@ public final class LargeurColonnes {
                     // Une valeur momentanément indisponible ne doit pas bloquer le rendu du tableau.
                 }
             }
-            double minimum = Math.min(180, Math.max(78, largeurTitre + 30));
-            double desire = Math.min(420, Math.max(minimum, largeurContenu + 30));
+            // Keep the complete longest visible value readable. If all columns
+            // cannot fit, TableView provides horizontal scrolling instead of
+            // compressing text into JavaFX's ellipsis.
+            double minimum = Math.max(Math.max(78, largeurTitre + 30), column.getMinWidth());
+            double desire = Math.max(minimum, largeurContenu + 34);
             minimums[i] = minimum;
             souhaites[i] = desire;
-            sommeMin += minimum;
             sommeSouhaitee += desire;
         }
 
         double[] largeurs = new double[columns.size()];
-        if (sommeMin >= disponible) {
-            for (int i = 0; i < columns.size(); i++) {
-                largeurs[i] = Math.max(48, disponible * (minimums[i] / sommeMin));
-            }
+        if (sommeSouhaitee >= disponible) {
+            System.arraycopy(souhaites, 0, largeurs, 0, columns.size());
         } else {
-            double budget = disponible - sommeMin;
-            double demandeFlexible = sommeSouhaitee - sommeMin;
-            if (demandeFlexible > budget) {
-                for (int i = 0; i < columns.size(); i++) {
-                    double flex = souhaites[i] - minimums[i];
-                    largeurs[i] = minimums[i] + budget * (flex / demandeFlexible);
-                }
-            } else {
-                for (int i = 0; i < columns.size(); i++) largeurs[i] = souhaites[i];
-                double restant = budget - demandeFlexible;
-                for (int i = 0; i < columns.size(); i++) {
-                    double poids = souhaites[i] / sommeSouhaitee;
-                    largeurs[i] += restant * poids;
-                }
+            System.arraycopy(souhaites, 0, largeurs, 0, columns.size());
+            double restant = disponible - sommeSouhaitee;
+            double poidsTotal = sommeSouhaitee;
+            for (int i = 0; i < columns.size(); i++) {
+                largeurs[i] += restant * (souhaites[i] / poidsTotal);
             }
         }
 
         for (int i = 0; i < columns.size(); i++) {
             TableColumn<T, ?> column = columns.get(i);
-            column.setMinWidth(sommeMin >= disponible ? largeurs[i] : minimums[i]);
+            column.setMinWidth(minimums[i]);
             column.setPrefWidth(largeurs[i]);
         }
     }
