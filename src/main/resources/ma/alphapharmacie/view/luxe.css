@@ -143,6 +143,7 @@
 }
 .sidebar-toggle:hover { -fx-background-color: #fff1e7; -fx-border-color: #f1c4a5; }
 .sidebar-toggle-icon { -fx-fill: #51443c; }
+.sidebar-brand-row { -fx-padding: 0 0 0 2px; }
 .sidebar-frame { -fx-background-color: transparent; }
 .profile-trigger {
     -fx-background-color: white;
@@ -319,6 +320,12 @@
 .form-grid { -fx-background-color: #fbfaf9; -fx-background-radius: 14; -fx-border-color: #eee9e5; -fx-border-radius: 14; }
 .form-field { -fx-background-color: transparent; -fx-alignment: top-left; }
 .form-field .form-label { -fx-text-fill: #51453d; -fx-font-size: 13px; -fx-font-weight: 600; }
+.category-suggestions { -fx-background-color: white; -fx-border-color: #eee3dc; -fx-border-radius: 9; -fx-background-radius: 9; -fx-padding: 3; }
+.category-suggestions .list-cell { -fx-background-color: white; -fx-text-fill: #302923; -fx-font-family: "Outfit", "Arial"; -fx-font-size: 13px; -fx-padding: 8 11; }
+.category-suggestions .list-cell:filled:hover, .category-suggestions .list-cell:filled:selected { -fx-background-color: #fff0e5; -fx-text-fill: #a84d22; -fx-background-radius: 6; }
+.sale-status-select { -fx-background-color: white; -fx-background-radius: 9; -fx-border-color: #e7ded8; -fx-border-radius: 9; -fx-padding: 2 7; -fx-font-family: "Outfit", "Arial"; -fx-font-size: 12px; -fx-font-weight: 600; }
+.sale-status-select:hover, .sale-status-select:focused { -fx-border-color: #f47b3d; }
+.sale-status-select .list-cell { -fx-padding: 6 7; }
 .lux-form-dialog .text-field, .lux-form-dialog .password-field, .lux-form-dialog .combo-box,
 .lux-form-dialog .date-picker, .lux-form-dialog .text-area, .lux-form-dialog .search-selector {
     -fx-background-color: white; -fx-border-color: #e3dfdc; -fx-border-radius: 10; -fx-background-radius: 10;

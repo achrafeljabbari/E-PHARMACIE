@@ -23,7 +23,6 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableView;
-import javafx.scene.control.cell.ComboBoxTableCell;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
@@ -46,6 +45,7 @@ import ma.alphapharmacie.view.Icones;
 import ma.alphapharmacie.dao.ApprovisionnementDAO;
 import ma.alphapharmacie.dao.BesoinPharmacieDAO;
 import ma.alphapharmacie.dao.ClientDAO;
+import ma.alphapharmacie.dao.CategorieDAO;
 import ma.alphapharmacie.dao.FournisseurDAO;
 import ma.alphapharmacie.dao.MedicamentDAO;
 import ma.alphapharmacie.dao.UtilisateurDAO;
@@ -150,11 +150,13 @@ public final class JavaFxModules {
         Runnable[] load = {() -> { String query = search.getText(); background(() -> medicaments.rechercher(user, query), rows -> {
             table.getItems().setAll(rows); setStatus(status, rows.size() + " médicament(s) trouvé(s).", false);
         }, error -> erreur(status, error)); }};
-        add.setOnAction(e -> editerMedicament(null, load[0], status));
+        add.setOnAction(e -> background(CategorieDAO::lister,
+                categories -> editerMedicament(null, load[0], status, categories), error -> erreur(status, error)));
         edit.setOnAction(e -> {
             Medicament selected = table.getSelectionModel().getSelectedItem();
             if (selected == null) setStatus(status, "Sélectionne un médicament à modifier.", true);
-            else editerMedicament(selected, load[0], status);
+            else background(CategorieDAO::lister,
+                    categories -> editerMedicament(selected, load[0], status, categories), error -> erreur(status, error));
         });
         state.setOnAction(e -> {
             Medicament selected = table.getSelectionModel().getSelectedItem();
@@ -171,7 +173,7 @@ public final class JavaFxModules {
                 new HBox(9, search, find, refresh), new HBox(9, add, edit, state), table, status);
     }
 
-    private void editerMedicament(Medicament item, Runnable reload, Label status) {
+    private void editerMedicament(Medicament item, Runnable reload, Label status, List<String> categoriesExistantes) {
         Dialog<ButtonType> dialog = dialog(item == null ? "Nouveau médicament" : "Modifier le médicament");
         TextField name = input(item == null ? "" : item.nom());
         TextArea description = new TextArea(item == null ? "" : safe(item.description()));
@@ -183,16 +185,40 @@ public final class JavaFxModules {
         ComboBox<TypeProduit> type = new ComboBox<>(); type.getItems().setAll(TypeProduit.values());
         type.setValue(item == null ? null : item.typeProduit()); type.getStyleClass().add("lux-input");
         TextField categories = input(item == null ? "" : String.join(", ", item.categories()));
+        ListView<String> suggestions = new ListView<>();
+        suggestions.getStyleClass().add("category-suggestions");
+        suggestions.setMaxHeight(150);
+        suggestions.setVisible(false); suggestions.setManaged(false);
+        VBox categoryControl = new VBox(6, categories, suggestions);
+        List<String> availableCategories = List.copyOf(categoriesExistantes);
+        categories.textProperty().addListener((observable, oldValue, newValue) -> {
+            String[] pieces = newValue.split(",", -1);
+            String fragment = normaliserRecherche(pieces[pieces.length - 1].trim());
+            List<String> matches = fragment.isBlank() ? availableCategories.stream().limit(7).toList()
+                    : availableCategories.stream().filter(value -> normaliserRecherche(value).contains(fragment)).limit(7).toList();
+            suggestions.getItems().setAll(matches);
+            afficherSuggestions(suggestions, !matches.isEmpty());
+        });
+        suggestions.setOnMouseClicked(event -> {
+            String choice = suggestions.getSelectionModel().getSelectedItem();
+            if (choice == null) return;
+            String text = categories.getText();
+            int comma = text.lastIndexOf(',');
+            String prefix = comma < 0 ? "" : text.substring(0, comma + 1) + " ";
+            categories.setText(prefix + choice + ", ");
+            categories.positionCaret(categories.getText().length());
+            suggestions.setVisible(false); suggestions.setManaged(false); categories.requestFocus();
+        });
         GridPane form = formGrid();
-        row(form, 0, "Nom", name); row(form, 1, "Description", description);
-        row(form, 2, "Prix (DH)", price); row(form, 3, "Seuil", threshold);
-        HBox expiryAndType = new HBox(12, champVente("Date d’expiration", expiry), champVente("Type", type));
-        HBox.setHgrow(expiryAndType.getChildren().get(0), Priority.ALWAYS);
-        HBox.setHgrow(expiryAndType.getChildren().get(1), Priority.ALWAYS);
-        form.add(expiryAndType, 0, 2, 2, 1); GridPane.setHgrow(expiryAndType, Priority.ALWAYS);
-        rowFull(form, 3, "Catégories", categories);
+        rowFull(form, 0, "Nom", name);
+        rowFull(form, 1, "Description", description);
+        rowFull(form, 2, "Prix (DH)", price);
+        rowFull(form, 3, "Seuil", threshold);
+        rowFull(form, 4, "Date d’expiration", expiry);
+        rowFull(form, 5, "Type", type);
+        rowFull(form, 6, "Catégories", categoryControl);
         Label categoryHint = muted("Sépare plusieurs catégories par une virgule, par exemple : Antalgique, Adulte.");
-        form.add(categoryHint, 0, 4, 2, 1);
+        form.add(categoryHint, 0, 7, 2, 1);
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().getButtonTypes().setAll(ButtonType.OK, ButtonType.CANCEL);
         dialog.setResultConverter(button -> button == ButtonType.OK ? button : null);
@@ -643,15 +669,34 @@ public final class JavaFxModules {
         statusColumn.setGraphic(statusHeading);
         statusColumn.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(
                 afficherStatutVente(pendingStatuses.getOrDefault(cell.getValue().id(), cell.getValue().statut()))));
-        statusColumn.setCellFactory(ComboBoxTableCell.forTableColumn("Validée", "En attente", "Annulée"));
-        statusColumn.setOnEditCommit(event -> {
-            Vente sale = event.getRowValue();
-            String persisted = "En attente".equals(event.getNewValue()) ? "En cours" : event.getNewValue();
-            if (persisted.equals(sale.statut())) pendingStatuses.remove(sale.id());
-            else pendingStatuses.put(sale.id(), persisted);
-            table.refresh();
-            save.setVisible(!pendingStatuses.isEmpty());
-            save.setManaged(!pendingStatuses.isEmpty());
+        statusColumn.setPrefWidth(150); statusColumn.setMinWidth(145); statusColumn.setMaxWidth(160);
+        statusColumn.setEditable(false);
+        statusColumn.setCellFactory(column -> new TableCell<>() {
+            private final ComboBox<String> selector = new ComboBox<>();
+            private boolean settingValue;
+            {
+                selector.getItems().setAll("Validée", "En attente", "Annulée");
+                selector.getStyleClass().add("sale-status-select");
+                selector.setPrefSize(132, 36); selector.setMinSize(126, 36); selector.setMaxSize(142, 36);
+                selector.setOnAction(event -> {
+                    if (settingValue || getTableRow() == null || getTableRow().getItem() == null) return;
+                    Vente sale = getTableRow().getItem();
+                    String persisted = "En attente".equals(selector.getValue()) ? "En cours" : selector.getValue();
+                    if (persisted.equals(sale.statut())) pendingStatuses.remove(sale.id());
+                    else pendingStatuses.put(sale.id(), persisted);
+                    save.setVisible(!pendingStatuses.isEmpty());
+                    save.setManaged(!pendingStatuses.isEmpty());
+                });
+            }
+            @Override protected void updateItem(String value, boolean empty) {
+                super.updateItem(value, empty);
+                if (empty || value == null) { setGraphic(null); setText(null); return; }
+                settingValue = true;
+                selector.setValue(value);
+                settingValue = false;
+                setText(null);
+                setGraphic(selector);
+            }
         });
         table.setEditable(true); table.getColumns().add(statusColumn);
         if (user.getRole() == Role.ADMIN) {

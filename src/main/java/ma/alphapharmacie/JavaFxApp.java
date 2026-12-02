@@ -333,6 +333,9 @@ public final class JavaFxApp extends Application {
             afficherConnexion("Un compte actif est nécessaire.");
             return;
         }
+        // Une nouvelle session repart sur le tableau de bord. Sinon la navigation
+        // pouvait conserver l'onglet choisi lors de la session précédente.
+        pageActive = "dashboard";
         metricValues.clear();
         SplitPane shell = new SplitPane(creerSidebar(user), creerContenu(user));
         shell.getStyleClass().addAll("app-shell", "app-split-pane");
@@ -366,16 +369,18 @@ public final class JavaFxApp extends Application {
         sidebar.setPadding(new Insets(24, 14, 18, 14));
         sidebar.setFillWidth(true);
 
-        ImageView brandLogo = logoImage(sidebarCollapsed ? 48 : 220, true);
-        StackPane brand = new StackPane(brandLogo);
-        brand.setAlignment(brandLogo, sidebarCollapsed ? Pos.CENTER : Pos.CENTER_LEFT);
+        ImageView brandLogo = logoImage(sidebarCollapsed ? 48 : 196, true);
         Button collapse = new Button();
         collapse.setGraphic(Icones.creer(Icones.MENU_REPLIER, 19, "sidebar-toggle-icon"));
         collapse.getStyleClass().add("sidebar-toggle");
         collapse.setTooltip(new Tooltip(sidebarCollapsed ? "Agrandir le menu" : "Réduire le menu"));
-        brand.setPrefHeight(88);
-        brand.setMinHeight(88);
-        brand.setMaxHeight(88);
+        Region brandSpacer = new Region(); HBox.setHgrow(brandSpacer, Priority.ALWAYS);
+        HBox brand = new HBox(8, brandLogo, brandSpacer, collapse);
+        brand.getStyleClass().add("sidebar-brand-row");
+        brand.setAlignment(Pos.CENTER_LEFT);
+        brand.setPrefHeight(72);
+        brand.setMinHeight(72);
+        brand.setMaxHeight(72);
         VBox.setMargin(brand, new Insets(0, 0, 13, 0));
         Label workspace = sidebarLabel("ESPACE DE TRAVAIL");
         Label menuTitle = sidebarLabel("MENU PRINCIPAL");
@@ -436,8 +441,11 @@ public final class JavaFxApp extends Application {
         appliquerModeSidebar = () -> {
                 boolean compact = sidebarCollapsed;
                 collapse.setTooltip(new Tooltip(compact ? "Agrandir le menu" : "Réduire le menu"));
-                brandLogo.setFitWidth(compact ? 48 : 220);
-                brand.setAlignment(brandLogo, compact ? Pos.CENTER : Pos.CENTER_LEFT);
+                brandLogo.setFitWidth(compact ? 42 : 196);
+                brandLogo.setVisible(!compact); brandLogo.setManaged(!compact);
+                brand.setAlignment(compact ? Pos.CENTER : Pos.CENTER_LEFT);
+                brandSpacer.setVisible(!compact); brandSpacer.setManaged(!compact);
+                collapse.setMinWidth(compact ? 38 : 36);
                 workspace.setVisible(!compact); workspace.setManaged(!compact);
                 menuTitle.setVisible(!compact); menuTitle.setManaged(!compact);
                 identity.setVisible(!compact); identity.setManaged(!compact);
@@ -459,14 +467,12 @@ public final class JavaFxApp extends Application {
         collapse.setOnAction(event -> setSidebarCollapsed(!sidebarCollapsed, true));
 
         sidebar.getChildren().addAll(brand, workspace, menuTitle, nav, spacer, logout, profile);
-        StackPane sidebarFrame = new StackPane(sidebar, collapse);
+        StackPane sidebarFrame = new StackPane(sidebar);
         sidebarFrame.getStyleClass().add("sidebar-frame");
         sidebarFrame.setPickOnBounds(false);
         sidebarFrame.setMinWidth(82);
         sidebarFrame.setPrefWidth(sidebarCollapsed ? 82 : largeurSidebarOuverte);
         sidebarFrame.setMaxWidth(460);
-        StackPane.setAlignment(collapse, Pos.TOP_RIGHT);
-        StackPane.setMargin(collapse, new Insets(32, -18, 0, 0));
         sidebarFrame.widthProperty().addListener((obs, oldWidth, newWidth) -> {
             if (animationSidebar) return;
             if (newWidth.doubleValue() < 150 && !sidebarCollapsed) setSidebarCollapsed(true, false);
@@ -535,6 +541,7 @@ public final class JavaFxApp extends Application {
     }
 
     private void afficherPage(String id, Utilisateur user) {
+        pageActive = id;
         if (recentSalesTimeline != null) recentSalesTimeline.stop();
         Node page;
         if ("dashboard".equals(id)) {

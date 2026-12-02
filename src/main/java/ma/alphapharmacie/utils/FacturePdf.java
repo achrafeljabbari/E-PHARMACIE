@@ -18,11 +18,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.zip.DeflaterOutputStream;
 
-/** Produit une facture A4 et reprend la composition orange/violette du modèle fourni. */
+/** Génère une facture A4 lisible, structurée et aux couleurs d'Alpha Pharmacy. */
 public final class FacturePdf {
     private static final int LIGNES_PAR_PAGE = 12;
-    private static final String ORANGE = "1 0.55 0 rg";
-    private static final String VIOLET = "0.42 0.18 0.63 rg";
+    private static final String ORANGE = "0.96 0.34 0.12";
+    private static final String CHARBON = "0.15 0.14 0.13";
 
     private FacturePdf() { }
 
@@ -100,9 +100,7 @@ public final class FacturePdf {
                 int red = compositer(pixel >>> 16 & 0xff, alpha);
                 int green = compositer(pixel >>> 8 & 0xff, alpha);
                 int blue = compositer(pixel & 0xff, alpha);
-                if (red < 112 && green < 112 && blue < 112) {
-                    red = 107; green = 47; blue = 160; // Violet du modèle de facture.
-                }
+                if (red < 112 && green < 112 && blue < 112) { red = 35; green = 32; blue = 30; }
                 raw.write(red); raw.write(green); raw.write(blue);
             }
         }
@@ -130,66 +128,60 @@ public final class FacturePdf {
     private static String contenu(Vente vente, List<LigneVente> lignes, int numeroPage, int nombrePages) {
         StringBuilder out = new StringBuilder();
         decorations(out);
+        // En-tête d'identité et référence, inspirés de la facture partagée.
+        texte(out, 63, 805, 8, "ALPHA PHARMACIE  ·  FACTURE CLIENT", "0.40 0.37 0.34", true);
+        out.append("q 174 0 0 60 63 726 cm /Logo Do Q\n");
+        texte(out, 399, 789, 23, "FACTURE", ORANGE, true);
+        texte(out, 402, 766, 10, "N° VTE-" + vente.id(), CHARBON, true);
+        rectangleRempli(out, 63, 710, 469, 5, ORANGE);
 
-        texte(out, 372, 794, 22, "FACTURE", "0.42 0.18 0.63", true);
-        texte(out, 413, 775, 10, "VTE-" + vente.id(), "0.42 0.18 0.63", true);
-        out.append("q 190 0 0 65 328 635 cm /Logo Do Q\n");
+        String date = vente.date() == null ? "—" : vente.date().format(DateTimeFormatter.ofPattern("dd/MM/yyyy  ·  HH:mm"));
+        rectangleRempli(out, 63, 610, 220, 76, "0.97 0.96 0.95");
+        rectangleRempli(out, 302, 610, 230, 76, "0.97 0.96 0.95");
+        texte(out, 77, 665, 8, "ÉMETTEUR", ORANGE, true);
+        texte(out, 77, 646, 12, "Alpha Pharmacy", CHARBON, true);
+        texte(out, 77, 628, 8, "Gestion de pharmacie", "0.42 0.39 0.36", false);
+        texte(out, 316, 665, 8, "FACTURER À", ORANGE, true);
+        texte(out, 316, 646, 11, limiter(vente.nomClient() == null ? "Client comptoir" : vente.nomClient(), 30), CHARBON, true);
+        texte(out, 316, 628, 8, "Date : " + date, "0.42 0.39 0.36", false);
 
-        rectangle(out, 371, 577, 158, 38, "0.78 0.76 0.80 RG");
-        rectangle(out, 371, 539, 158, 38, "0.78 0.76 0.80 RG");
-        texte(out, 376, 598, 8, "N° facture :", "0.43 0.40 0.45", false);
-        texte(out, 438, 598, 9, "VTE-" + vente.id(), "0.20 0.18 0.22", true);
-        texte(out, 376, 560, 8, "Date :", "0.43 0.40 0.45", false);
-        String date = vente.date() == null ? "—" : vente.date().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
-        texte(out, 438, 560, 8, date, "0.20 0.18 0.22", false);
-
-        texte(out, 65, 545, 9, "CLIENT", "0.42 0.18 0.63", true);
-        texte(out, 69, 512, 8, "Client", "0.47 0.44 0.49", true);
-        texte(out, 69, 496, 9, vente.nomClient() == null ? "CLIENT comptoir" : vente.nomClient(), "0.18 0.16 0.19", true);
-        texte(out, 69, 473, 8, "Enregistrée par", "0.47 0.44 0.49", true);
-        texte(out, 69, 457, 9, vente.loginUtilisateur(), "0.18 0.16 0.19", false);
-
-        int tableTop = 435;
-        rectangleRempli(out, 65, tableTop - 28, 465, 28, "1 0.55 0");
-        texte(out, 72, tableTop - 18, 8, "MÉDICAMENT", "1 1 1", true);
-        texte(out, 304, tableTop - 18, 8, "PRIX", "1 1 1", true);
-        texte(out, 381, tableTop - 18, 8, "QTÉ", "1 1 1", true);
-        texte(out, 445, tableTop - 18, 8, "TOTAL", "1 1 1", true);
-        int y = tableTop - 49;
+        int tableTop = 578;
+        rectangleRempli(out, 63, tableTop - 30, 469, 30, CHARBON);
+        texte(out, 75, tableTop - 19, 8, "N°", "1 1 1", true);
+        texte(out, 111, tableTop - 19, 8, "DÉSIGNATION", "1 1 1", true);
+        texte(out, 342, tableTop - 19, 8, "PRIX UNIT. (DH)", "1 1 1", true);
+        texte(out, 431, tableTop - 19, 8, "QTÉ", "1 1 1", true);
+        texte(out, 468, tableTop - 19, 8, "TOTAL (DH)", "1 1 1", true);
+        int y = tableTop - 52;
         for (int i = 0; i < lignes.size(); i++) {
             LigneVente ligne = lignes.get(i);
-            if (i % 2 == 0) rectangleRempli(out, 65, y - 9, 465, 21, "0.97 0.96 0.98");
-            texte(out, 72, y, 8, limiter(ligne.nomMedicament(), 38), "0.17 0.16 0.18", false);
-            texte(out, 304, y, 8, montant(ligne.prixUnitaire()), "0.17 0.16 0.18", false);
-            texte(out, 385, y, 8, Integer.toString(ligne.quantite()), "0.17 0.16 0.18", false);
-            texte(out, 445, y, 8, montant(ligne.sousTotal()), "0.17 0.16 0.18", false);
-            out.append("0.84 0.83 0.86 RG 65 ").append(y - 10).append(" m 530 ").append(y - 10).append(" l S\n");
-            y -= 21;
+            if (i % 2 == 0) rectangleRempli(out, 63, y - 9, 469, 24, "0.98 0.97 0.96");
+            texte(out, 77, y, 8, Integer.toString(i + 1), "0.48 0.44 0.40", false);
+            texte(out, 111, y, 8, limiter(ligne.nomMedicament(), 37), CHARBON, false);
+            alignerDroite(out, 412, y, 8, montant(ligne.prixUnitaire()), CHARBON, false);
+            alignerDroite(out, 452, y, 8, Integer.toString(ligne.quantite()), CHARBON, false);
+            alignerDroite(out, 519, y, 8, montant(ligne.sousTotal()), CHARBON, true);
+            out.append("0.88 0.85 0.82 RG 63 ").append(y - 10).append(" m 532 ").append(y - 10).append(" l S\n");
+            y -= 24;
         }
 
         if (numeroPage == nombrePages - 1) {
-            int totalTop = Math.max(133, y - 13);
-            rectangleRempli(out, 325, totalTop - 23, 205, 21, "0.96 0.95 0.97");
-            texte(out, 331, totalTop - 9, 7, "SOUS-TOTAL", "0.46 0.43 0.48", false);
-            alignerDroite(out, 521, totalTop - 9, 8, montant(vente.montantTotal()) + " DH", "0.22 0.20 0.24", false);
-            rectangleRempli(out, 325, totalTop - 62, 100, 37, "0.42 0.18 0.63");
-            rectangleRempli(out, 425, totalTop - 62, 105, 37, "1 0.55 0");
-            texte(out, 332, totalTop - 47, 8, "TOTAL À PAYER", "1 1 1", true);
-            alignerDroite(out, 521, totalTop - 48, 12, montant(vente.montantTotal()) + " DH", "1 1 1", true);
+            int totalTop = Math.max(220, y - 7);
+            texte(out, 321, totalTop, 8, "Sous-total", "0.42 0.39 0.36", false);
+            alignerDroite(out, 519, totalTop, 9, montant(vente.montantTotal()) + " DH", CHARBON, true);
+            rectangleRempli(out, 302, totalTop - 52, 230, 36, ORANGE);
+            texte(out, 316, totalTop - 38, 9, "TOTAL À PAYER", "1 1 1", true);
+            alignerDroite(out, 519, totalTop - 38, 12, montant(vente.montantTotal()) + " DH", "1 1 1", true);
         }
-
-        out.append("0.82 0.80 0.84 RG 65 150 m 530 150 l S\n");
-        texte(out, 69, 132, 9, "Merci de votre confiance.", "0.42 0.18 0.63", true);
-        if (nombrePages > 1) alignerDroite(out, 529, 131, 7, "Page " + (numeroPage + 1) + "/" + nombrePages, "0.48 0.46 0.50", false);
+        rectangleRempli(out, 63, 55, 469, 2, ORANGE);
+        texte(out, 63, 38, 8, "Merci de votre confiance.", CHARBON, true);
+        texte(out, 385, 38, 7, "ALPHA PHARMACY  ·  Votre santé, notre priorité", "0.48 0.44 0.40", false);
+        if (nombrePages > 1) alignerDroite(out, 530, 23, 7, "Page " + (numeroPage + 1) + "/" + nombrePages, "0.48 0.46 0.50", false);
         return out.toString();
     }
 
     private static void decorations(StringBuilder out) {
-        out.append("q 0.42 0.18 0.63 rg 0 842 m 87 842 l 63 777 24 814 0 779 c h f Q\n");
-        out.append("q 1 0.55 0 rg 0 842 m 87 842 l 190 721 l 80 824 l 0 842 l h f Q\n");
-        out.append("q 0.42 0.18 0.63 rg 0 0 m 88 0 l 68 52 36 93 0 99 c h f Q\n");
-        out.append("q 1 0.55 0 rg 0 0 m 87 0 l 192 0 l 80 123 l 0 0 l h f Q\n");
-        rectangleRempli(out, 90, 0, 505, 6, "0.42 0.18 0.63");
+        rectangleRempli(out, 0, 834, 595, 8, ORANGE);
     }
 
     private static void rectangle(StringBuilder out, int x, int y, int width, int height, String stroke) {
