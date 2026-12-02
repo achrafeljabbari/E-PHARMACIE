@@ -363,7 +363,7 @@ public final class JavaFxApp extends Application {
     private StackPane creerSidebar(Utilisateur user) {
         VBox sidebar = new VBox(8);
         sidebar.getStyleClass().add("sidebar");
-        sidebar.setPrefWidth(sidebarCollapsed ? 82 : largeurSidebarOuverte);
+        sidebar.setPrefWidth(sidebarCollapsed ? 92 : largeurSidebarOuverte);
         sidebar.setMinWidth(0);
         sidebar.setMaxWidth(Double.MAX_VALUE);
         sidebar.setPadding(new Insets(24, 14, 18, 14));
@@ -391,13 +391,15 @@ public final class JavaFxApp extends Application {
         VBox nav = new VBox(5);
         List<Label> navLabels = new ArrayList<>();
         List<HBox> navRows = new ArrayList<>();
+        List<Node> navIcons = new ArrayList<>();
         List<Button> navButtons = new ArrayList<>();
         for (NavItem item : navigation(user.getRole())) {
             Button button = new Button();
             button.getStyleClass().addAll("nav-button");
             Node icon = Icones.estConnue(item.icon())
-                    ? Icones.creer(item.icon(), 18, "nav-svg-icon")
+                    ? Icones.creer(item.icon(), 21, "nav-svg-icon")
                     : navGlyph(item.icon());
+            navIcons.add(icon);
             Label text = new Label(item.label()); text.getStyleClass().add("nav-label");
             navLabels.add(text);
             HBox row = new HBox(12, icon, text);
@@ -457,6 +459,8 @@ public final class JavaFxApp extends Application {
                     Label label = navLabels.get(i);
                     label.setVisible(!compact); label.setManaged(!compact);
                     navRows.get(i).setAlignment(compact ? Pos.CENTER : Pos.CENTER_LEFT);
+                    navIcons.get(i).setScaleX(compact ? 1.15 : 1.0);
+                    navIcons.get(i).setScaleY(compact ? 1.15 : 1.0);
                     Button navButton = navButtons.get(i);
                     navButton.setTooltip(compact ? new Tooltip(navigation(user.getRole()).get(i).label()) : null);
                     navButton.getStyleClass().remove("nav-collapsed");
@@ -470,8 +474,8 @@ public final class JavaFxApp extends Application {
         StackPane sidebarFrame = new StackPane(sidebar);
         sidebarFrame.getStyleClass().add("sidebar-frame");
         sidebarFrame.setPickOnBounds(false);
-        sidebarFrame.setMinWidth(82);
-        sidebarFrame.setPrefWidth(sidebarCollapsed ? 82 : largeurSidebarOuverte);
+        sidebarFrame.setMinWidth(92);
+        sidebarFrame.setPrefWidth(sidebarCollapsed ? 92 : largeurSidebarOuverte);
         sidebarFrame.setMaxWidth(460);
         sidebarFrame.widthProperty().addListener((obs, oldWidth, newWidth) -> {
             if (animationSidebar) return;
@@ -492,7 +496,7 @@ public final class JavaFxApp extends Application {
             return;
         }
         if (sidebarAnimation != null) sidebarAnimation.stop();
-        double width = compact ? 82 : largeurSidebarOuverte;
+        double width = compact ? 92 : largeurSidebarOuverte;
         double splitWidth = Math.max(1, mainSplit.getWidth());
         double position = Math.max(0.06, Math.min(0.46, width / splitWidth));
         animationSidebar = true;
@@ -733,7 +737,7 @@ public final class JavaFxApp extends Application {
                 colonneVenteRapport("CLIENT", sale -> sale.nomClient() == null ? "Client comptoir" : sale.nomClient()),
                 colonneVenteRapport("MONTANT", sale -> money(sale.montantTotal())),
                 colonneVenteRapport("STATUT", Vente::statut),
-                colonneVenteRapport("RÉALISÉE PAR", Vente::loginUtilisateur));
+                colonneVenteRapport("VALIDÉE PAR (LOGIN)", Vente::loginUtilisateur));
         history.setPrefHeight(260);
         LargeurColonnes.suivre(history);
         TableView<StatistiqueProduitVendu> bestSellers = new TableView<>();

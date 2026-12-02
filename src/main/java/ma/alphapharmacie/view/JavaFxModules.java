@@ -42,6 +42,7 @@ import javafx.stage.FileChooser;
 import javafx.print.PrinterJob;
 import javafx.util.Duration;
 import ma.alphapharmacie.view.Icones;
+import ma.alphapharmacie.view.JavaFxSingleDatePicker;
 import ma.alphapharmacie.dao.ApprovisionnementDAO;
 import ma.alphapharmacie.dao.BesoinPharmacieDAO;
 import ma.alphapharmacie.dao.ClientDAO;
@@ -180,8 +181,7 @@ public final class JavaFxModules {
         description.setPrefRowCount(3); description.getStyleClass().add("lux-input");
         TextField price = input(item == null ? "" : item.prixVente().toPlainString());
         TextField threshold = input(item == null ? "" : Integer.toString(item.seuilMinimum()));
-        DatePicker expiry = new DatePicker(item == null ? null : item.dateExpiration());
-        expiry.getStyleClass().addAll("lux-input", "lux-date-picker");
+        JavaFxSingleDatePicker expiry = new JavaFxSingleDatePicker(item == null ? null : item.dateExpiration());
         ComboBox<TypeProduit> type = new ComboBox<>(); type.getItems().setAll(TypeProduit.values());
         type.setValue(item == null ? null : item.typeProduit()); type.getStyleClass().add("lux-input");
         TextField categories = input(item == null ? "" : String.join(", ", item.categories()));
@@ -678,6 +678,13 @@ public final class JavaFxModules {
                 selector.getItems().setAll("Validée", "En attente", "Annulée");
                 selector.getStyleClass().add("sale-status-select");
                 selector.setPrefSize(132, 36); selector.setMinSize(126, 36); selector.setMaxSize(142, 36);
+                selector.setButtonCell(new ListCell<>() {
+                    { getStyleClass().add("sale-status-value"); }
+                    @Override protected void updateItem(String item, boolean empty) {
+                        super.updateItem(item, empty);
+                        setText(empty ? null : item);
+                    }
+                });
                 selector.setOnAction(event -> {
                     if (settingValue || getTableRow() == null || getTableRow().getItem() == null) return;
                     Vente sale = getTableRow().getItem();
@@ -700,7 +707,7 @@ public final class JavaFxModules {
         });
         table.setEditable(true); table.getColumns().add(statusColumn);
         if (user.getRole() == Role.ADMIN) {
-            table.getColumns().add(creerColonne(column("RÉALISÉE PAR", Vente::loginUtilisateur)));
+            table.getColumns().add(creerColonne(column("VALIDÉE PAR (LOGIN)", Vente::loginUtilisateur)));
         }
         Button add = primaryAvecIcone("Nouvelle vente", Icones.NOUVELLE_VENTE);
         Button print = secondaryAvecIcone("Imprimer la facture", Icones.IMPRIMER);

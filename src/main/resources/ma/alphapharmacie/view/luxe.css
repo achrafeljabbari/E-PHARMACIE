@@ -101,7 +101,7 @@
     -fx-font-weight: 600;
     -fx-alignment: center-left;
     -fx-padding: 0 13;
-    -fx-min-height: 42px;
+    -fx-min-height: 46px;
     -fx-cursor: hand;
 }
 .nav-button .label { -fx-text-fill: inherit; }
@@ -111,6 +111,7 @@
 .nav-button.active .nav-icon, .nav-button.active .nav-label { -fx-text-fill: white; }
 .nav-svg-icon { -fx-fill: #262626; }
 .nav-button.active .nav-svg-icon { -fx-fill: white; }
+.nav-button.nav-collapsed { -fx-min-height: 50px; -fx-padding: 0 7; -fx-alignment: center; }
 .logout-button {
     -fx-background-color: #fff1e7;
     -fx-background-radius: 8;
@@ -325,7 +326,8 @@
 .category-suggestions .list-cell:filled:hover, .category-suggestions .list-cell:filled:selected { -fx-background-color: #fff0e5; -fx-text-fill: #a84d22; -fx-background-radius: 6; }
 .sale-status-select { -fx-background-color: white; -fx-background-radius: 9; -fx-border-color: #e7ded8; -fx-border-radius: 9; -fx-padding: 2 7; -fx-font-family: "Outfit", "Arial"; -fx-font-size: 12px; -fx-font-weight: 600; }
 .sale-status-select:hover, .sale-status-select:focused { -fx-border-color: #f47b3d; }
-.sale-status-select .list-cell { -fx-padding: 6 7; }
+.sale-status-select > .list-cell, .sale-status-select .list-cell { -fx-padding: 6 7; -fx-background-color: transparent; -fx-text-fill: #302923; -fx-font-family: "Outfit", "Arial"; -fx-font-size: 12px; -fx-font-weight: 600; }
+.sale-status-select .sale-status-value { -fx-text-fill: #302923; }
 .lux-form-dialog .text-field, .lux-form-dialog .password-field, .lux-form-dialog .combo-box,
 .lux-form-dialog .date-picker, .lux-form-dialog .text-area, .lux-form-dialog .search-selector {
     -fx-background-color: white; -fx-border-color: #e3dfdc; -fx-border-radius: 10; -fx-background-radius: 10;
