@@ -154,6 +154,16 @@ public final class ApprovisionnementDAO {
                 for (LigneApprovisionnement ligne : lignes) {
                     if (ligne.nouveauMedicament()) {
                         String nom = ligne.nomMedicament().trim();
+                        String reference = ligne.referenceNouveau() == null ? "" : ligne.referenceNouveau().trim().toUpperCase(java.util.Locale.ROOT);
+                        if (reference.isBlank() || reference.length() > 40)
+                            throw new IllegalArgumentException("La référence du nouveau médicament est obligatoire (40 caractères maximum).");
+                        try (PreparedStatement query = connection.prepareStatement(
+                                "SELECT id_medicament FROM MEDICAMENT WHERE LOWER(TRIM(reference_medicament))=LOWER(TRIM(?)) LIMIT 1 FOR UPDATE")) {
+                            query.setString(1, reference);
+                            try (ResultSet result = query.executeQuery()) {
+                                if (result.next()) throw new IllegalArgumentException("Cette référence médicament est déjà utilisée.");
+                            }
+                        }
                         try (PreparedStatement duplicate = connection.prepareStatement(
                                 "SELECT id_medicament FROM MEDICAMENT WHERE LOWER(TRIM(nom_medicament))=LOWER(TRIM(?)) LIMIT 1 FOR UPDATE")) {
                             duplicate.setString(1, nom);
@@ -165,16 +175,17 @@ public final class ApprovisionnementDAO {
                         int idMedicament;
                         try (PreparedStatement insertMedicament = connection.prepareStatement("""
                                 INSERT INTO MEDICAMENT
-                                    (nom_medicament, description, prix_vente, quantite_disponible,
+                                    (nom_medicament, reference_medicament, description, prix_vente, quantite_disponible,
                                      seuil_minimum, date_expiration, actif, type_produit)
-                                VALUES (?, NULL, ?, 0, ?, ?, TRUE, ?)
+                                VALUES (?, ?, NULL, ?, 0, ?, ?, TRUE, ?)
                                 """, PreparedStatement.RETURN_GENERATED_KEYS)) {
                             insertMedicament.setString(1, nom);
-                            insertMedicament.setBigDecimal(2, ligne.prixVenteNouveau());
-                            insertMedicament.setInt(3, ligne.seuilMinimumNouveau());
-                            insertMedicament.setDate(4, ligne.dateExpirationNouvelle() == null
+                            insertMedicament.setString(2, reference);
+                            insertMedicament.setBigDecimal(3, ligne.prixVenteNouveau());
+                            insertMedicament.setInt(4, ligne.seuilMinimumNouveau());
+                            insertMedicament.setDate(5, ligne.dateExpirationNouvelle() == null
                                     ? null : Date.valueOf(ligne.dateExpirationNouvelle()));
-                            insertMedicament.setString(5, ligne.typeNouveau().name());
+                            insertMedicament.setString(6, ligne.typeNouveau().name());
                             insertMedicament.executeUpdate();
                             try (ResultSet keys = insertMedicament.getGeneratedKeys()) {
                                 if (!keys.next()) throw new SQLException("La fiche médicament n'a pas reçu d'identifiant.");

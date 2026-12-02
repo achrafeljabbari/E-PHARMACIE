@@ -39,6 +39,27 @@ public final class SchemaMigrator {
                     statement.execute("ALTER TABLE BESOIN_PHARMACIE ADD COLUMN nombre_demandes INT NOT NULL DEFAULT 1");
                 }
             }
+            if (!existe(connection, "SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='MEDICAMENT' AND COLUMN_NAME='reference_medicament'")) {
+                try (Statement statement = connection.createStatement()) {
+                    statement.execute("ALTER TABLE MEDICAMENT ADD COLUMN reference_medicament VARCHAR(40) NULL AFTER nom_medicament");
+                }
+            }
+            try (Statement statement = connection.createStatement()) {
+                statement.executeUpdate("UPDATE MEDICAMENT SET reference_medicament="
+                        + "CONCAT('MED-',LPAD(id_medicament,6,'0')) "
+                        + "WHERE reference_medicament IS NULL OR TRIM(reference_medicament)=''");
+            }
+            if (existe(connection, "SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() "
+                    + "AND TABLE_NAME='MEDICAMENT' AND COLUMN_NAME='reference_medicament' AND IS_NULLABLE='YES'")) {
+                try (Statement statement = connection.createStatement()) {
+                    statement.execute("ALTER TABLE MEDICAMENT MODIFY COLUMN reference_medicament VARCHAR(40) NOT NULL");
+                }
+            }
+            if (!existe(connection, "SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='MEDICAMENT' AND INDEX_NAME='uq_medicament_reference'")) {
+                try (Statement statement = connection.createStatement()) {
+                    statement.execute("CREATE UNIQUE INDEX uq_medicament_reference ON MEDICAMENT(reference_medicament)");
+                }
+            }
         }
     }
 

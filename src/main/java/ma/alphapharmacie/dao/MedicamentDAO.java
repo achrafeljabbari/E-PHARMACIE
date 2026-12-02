@@ -16,7 +16,7 @@ import java.util.List;
 /** Operations JDBC du catalogue et consultation du stock. */
 public final class MedicamentDAO {
     private static final String COLONNES = """
-            m.id_medicament, m.nom_medicament, m.description, m.prix_vente,
+            m.id_medicament, m.nom_medicament, m.reference_medicament, m.description, m.prix_vente,
             m.quantite_disponible, m.seuil_minimum, m.date_expiration,
             m.actif, m.type_produit,
             GROUP_CONCAT(DISTINCT c.nom_categorie ORDER BY c.nom_categorie SEPARATOR ', ') AS categories,
@@ -35,7 +35,7 @@ public final class MedicamentDAO {
                     + "LEFT JOIN CATEGORIE_MEDICAMENT cm ON cm.id_medicament=m.id_medicament "
                     + "LEFT JOIN CATEGORIE c ON c.id_categorie=cm.id_categorie ";
             if (!texte.isEmpty()) {
-                sql += "WHERE CAST(m.id_medicament AS CHAR) LIKE ? OR m.nom_medicament LIKE ? "
+                sql += "WHERE CAST(m.id_medicament AS CHAR) LIKE ? OR m.reference_medicament LIKE ? OR m.nom_medicament LIKE ? "
                         + "OR COALESCE(m.description, '') LIKE ? OR m.type_produit LIKE ? "
                         + "OR COALESCE(c.nom_categorie, '') LIKE ? ";
             }
@@ -43,7 +43,7 @@ public final class MedicamentDAO {
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
                 if (!texte.isEmpty()) {
                     String motif = "%" + texte + "%";
-                    for (int i = 1; i <= 5; i++) statement.setString(i, motif);
+                    for (int i = 1; i <= 6; i++) statement.setString(i, motif);
                 }
                 try (ResultSet result = statement.executeQuery()) {
                     List<Medicament> medicaments = new ArrayList<>();
@@ -82,6 +82,11 @@ public final class MedicamentDAO {
 
     public void creer(int idUtilisateur, String nom, String description, java.math.BigDecimal prix,
                       int seuilMinimum, Date expiration, TypeProduit type, String categories) throws SQLException {
+        creer(idUtilisateur, nom, genererReference(), description, prix, seuilMinimum, expiration, type, categories);
+    }
+
+    public void creer(int idUtilisateur, String nom, String reference, String description, java.math.BigDecimal prix,
+                      int seuilMinimum, Date expiration, TypeProduit type, String categories) throws SQLException {
         try (Connection connection = DatabaseConnection.getConnection()) {
             connection.setAutoCommit(false);
             try {
@@ -94,19 +99,21 @@ public final class MedicamentDAO {
                                 "Ce médicament existe déjà. Sélectionne sa fiche existante pour compléter son stock.");
                     }
                 }
+                verifierReferenceDisponible(connection, reference, null);
                 String sql = """
                         INSERT INTO MEDICAMENT
-                            (nom_medicament, description, prix_vente, quantite_disponible,
+                            (nom_medicament, reference_medicament, description, prix_vente, quantite_disponible,
                              seuil_minimum, date_expiration, actif, type_produit)
-                        VALUES (?, ?, ?, 0, ?, ?, TRUE, ?)
+                        VALUES (?, ?, ?, ?, 0, ?, ?, TRUE, ?)
                         """;
                 try (PreparedStatement statement = connection.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
                     statement.setString(1, nom);
-                    statement.setString(2, description);
-                    statement.setBigDecimal(3, prix);
-                    statement.setInt(4, seuilMinimum);
-                    statement.setDate(5, expiration);
-                    statement.setString(6, type.name());
+                    statement.setString(2, reference.trim());
+                    statement.setString(3, description);
+                    statement.setBigDecimal(4, prix);
+                    statement.setInt(5, seuilMinimum);
+                    statement.setDate(6, expiration);
+                    statement.setString(7, type.name());
                     statement.executeUpdate();
                     try (ResultSet keys = statement.getGeneratedKeys()) {
                         if (!keys.next()) throw new SQLException("L’identifiant du médicament n’a pas été généré.");
@@ -130,6 +137,12 @@ public final class MedicamentDAO {
     public void modifier(int idUtilisateur, int idMedicament, String nom, String description,
                          java.math.BigDecimal prix, int seuilMinimum, Date expiration,
                          TypeProduit type, String categories) throws SQLException {
+        modifier(idUtilisateur, idMedicament, null, nom, description, prix, seuilMinimum, expiration, type, categories);
+    }
+
+    public void modifier(int idUtilisateur, int idMedicament, String reference, String nom, String description,
+                         java.math.BigDecimal prix, int seuilMinimum, Date expiration,
+                         TypeProduit type, String categories) throws SQLException {
         try (Connection connection = DatabaseConnection.getConnection()) {
             connection.setAutoCommit(false);
             try {
@@ -144,20 +157,22 @@ public final class MedicamentDAO {
                                 "Une autre fiche porte déjà ce nom. Modifie la fiche existante au lieu de la dupliquer.");
                     }
                 }
+                if (reference != null) verifierReferenceDisponible(connection, reference, idMedicament);
                 String sql = """
                         UPDATE MEDICAMENT
-                        SET nom_medicament=?, description=?, prix_vente=?, seuil_minimum=?,
-                            date_expiration=?, type_produit=?
+                        SET nom_medicament=?, reference_medicament=COALESCE(?,reference_medicament),
+                            description=?, prix_vente=?, seuil_minimum=?, date_expiration=?, type_produit=?
                         WHERE id_medicament=?
                         """;
                 try (PreparedStatement statement = connection.prepareStatement(sql)) {
                     statement.setString(1, nom);
-                    statement.setString(2, description);
-                    statement.setBigDecimal(3, prix);
-                    statement.setInt(4, seuilMinimum);
-                    statement.setDate(5, expiration);
-                    statement.setString(6, type.name());
-                    statement.setInt(7, idMedicament);
+                    statement.setString(2, reference);
+                    statement.setString(3, description);
+                    statement.setBigDecimal(4, prix);
+                    statement.setInt(5, seuilMinimum);
+                    statement.setDate(6, expiration);
+                    statement.setString(7, type.name());
+                    statement.setInt(8, idMedicament);
                     if (statement.executeUpdate() != 1) {
                         throw new IllegalArgumentException("Le medicament n'existe plus.");
                     }
@@ -223,6 +238,22 @@ public final class MedicamentDAO {
                 result.getInt("quantite_disponible"), result.getInt("seuil_minimum"),
                 expiration == null ? null : expiration.toLocalDate(), result.getBoolean("actif"),
                 TypeProduit.valueOf(result.getString("type_produit")), nomsCategories,
-                result.getString("fournisseurs"));
+                result.getString("fournisseurs"), result.getString("reference_medicament"));
+    }
+
+    private void verifierReferenceDisponible(Connection connection, String reference, Integer idExclu) throws SQLException {
+        String sql = "SELECT id_medicament FROM MEDICAMENT WHERE LOWER(TRIM(reference_medicament))=LOWER(TRIM(?))"
+                + (idExclu == null ? "" : " AND id_medicament<>?") + " LIMIT 1 FOR UPDATE";
+        try (PreparedStatement query = connection.prepareStatement(sql)) {
+            query.setString(1, reference);
+            if (idExclu != null) query.setInt(2, idExclu);
+            try (ResultSet row = query.executeQuery()) {
+                if (row.next()) throw new IllegalArgumentException("Cette référence médicament est déjà utilisée.");
+            }
+        }
+    }
+
+    private static String genererReference() {
+        return "MED-" + java.util.UUID.randomUUID().toString().substring(0, 8).toUpperCase(java.util.Locale.ROOT);
     }
 }

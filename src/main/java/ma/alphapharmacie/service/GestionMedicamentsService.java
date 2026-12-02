@@ -35,9 +35,15 @@ public final class GestionMedicamentsService {
 
     public void creer(Utilisateur utilisateur, String nom, String description, String prix,
                       String seuilMinimum, String dateExpiration, TypeProduit type, String categories) throws SQLException {
+        creer(utilisateur, nom, description, prix, seuilMinimum, dateExpiration, type, categories, referenceAutomatique());
+    }
+
+    public void creer(Utilisateur utilisateur, String nom, String description, String prix,
+                      String seuilMinimum, String dateExpiration, TypeProduit type, String categories,
+                      String reference) throws SQLException {
         exigerGestionnaire(utilisateur);
-        Donnees donnees = valider(nom, description, prix, seuilMinimum, dateExpiration, type);
-        medicamentDAO.creer(utilisateur.getIdUtilisateur(), donnees.nom(), donnees.description(),
+        Donnees donnees = valider(nom, description, prix, seuilMinimum, dateExpiration, type, reference, true);
+        medicamentDAO.creer(utilisateur.getIdUtilisateur(), donnees.nom(), donnees.reference(), donnees.description(),
                 donnees.prix(), donnees.seuilMinimum(), donnees.expiration(), type,
                 CategorieDAO.normaliserSaisie(categories));
     }
@@ -51,9 +57,15 @@ public final class GestionMedicamentsService {
     public void modifier(Utilisateur utilisateur, int idMedicament, String nom, String description,
                          String prix, String seuilMinimum, String dateExpiration, TypeProduit type,
                          String categories) throws SQLException {
+        modifier(utilisateur, idMedicament, null, nom, description, prix, seuilMinimum, dateExpiration, type, categories);
+    }
+
+    public void modifier(Utilisateur utilisateur, int idMedicament, String reference, String nom, String description,
+                         String prix, String seuilMinimum, String dateExpiration, TypeProduit type,
+                         String categories) throws SQLException {
         exigerGestionnaire(utilisateur);
-        Donnees donnees = valider(nom, description, prix, seuilMinimum, dateExpiration, type);
-        medicamentDAO.modifier(utilisateur.getIdUtilisateur(), idMedicament, donnees.nom(),
+        Donnees donnees = valider(nom, description, prix, seuilMinimum, dateExpiration, type, reference, reference != null);
+        medicamentDAO.modifier(utilisateur.getIdUtilisateur(), idMedicament, donnees.reference(), donnees.nom(),
                 donnees.description(), donnees.prix(), donnees.seuilMinimum(), donnees.expiration(), type,
                 CategorieDAO.normaliserSaisie(categories));
     }
@@ -64,10 +76,16 @@ public final class GestionMedicamentsService {
     }
 
     private Donnees valider(String nom, String description, String prix, String seuil,
-                            String expiration, TypeProduit type) {
+                            String expiration, TypeProduit type, String reference, boolean referenceObligatoire) {
         String nomNet = nom == null ? "" : nom.trim();
         if (nomNet.isEmpty()) throw new IllegalArgumentException("Le nom du medicament est obligatoire.");
         if (nomNet.length() > 150) throw new IllegalArgumentException("Le nom est limite a 150 caracteres.");
+
+        String referenceNet = reference == null ? null : reference.trim().toUpperCase(java.util.Locale.ROOT);
+        if (referenceObligatoire && (referenceNet == null || referenceNet.isBlank()))
+            throw new IllegalArgumentException("La référence du médicament est obligatoire.");
+        if (referenceNet != null && referenceNet.length() > 40)
+            throw new IllegalArgumentException("La référence est limitée à 40 caractères.");
 
         String descriptionNet = description == null || description.isBlank() ? null : description.trim();
         if (descriptionNet != null && descriptionNet.length() > 10000) {
@@ -101,8 +119,12 @@ public final class GestionMedicamentsService {
             }
         }
         if (type == null) throw new IllegalArgumentException("Selectionnez un type de produit.");
-        return new Donnees(nomNet, descriptionNet, prixNet, seuilNet,
+        return new Donnees(nomNet, referenceNet, descriptionNet, prixNet, seuilNet,
                 date == null ? null : Date.valueOf(date));
+    }
+
+    private static String referenceAutomatique() {
+        return "MED-" + java.util.UUID.randomUUID().toString().substring(0, 8).toUpperCase(java.util.Locale.ROOT);
     }
 
     private void exigerUtilisateurActif(Utilisateur utilisateur) {
@@ -118,6 +140,6 @@ public final class GestionMedicamentsService {
         }
     }
 
-    private record Donnees(String nom, String description, BigDecimal prix,
+    private record Donnees(String nom, String reference, String description, BigDecimal prix,
                            int seuilMinimum, Date expiration) { }
 }

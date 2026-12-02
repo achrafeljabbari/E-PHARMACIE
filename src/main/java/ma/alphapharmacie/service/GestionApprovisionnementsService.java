@@ -104,6 +104,10 @@ public final class GestionApprovisionnementsService {
                 throw new IllegalArgumentException("Le cout unitaire doit etre positif et tenir dans le format SQL.");
             }
             if (ligne.nouveauMedicament()) {
+                if (ligne.referenceNouveau() == null || ligne.referenceNouveau().isBlank()
+                        || ligne.referenceNouveau().trim().length() > 40) {
+                    throw new IllegalArgumentException("Pour un nouveau médicament, la référence est obligatoire (40 caractères maximum).");
+                }
                 if (ligne.prixVenteNouveau() == null || ligne.typeNouveau() == null) {
                     throw new IllegalArgumentException("Pour un nouveau médicament, précise son prix de vente et son type.");
                 }
@@ -127,7 +131,8 @@ public final class GestionApprovisionnementsService {
                         ligne.quantite(), ligne.coutUnitaire().setScale(2, RoundingMode.UNNECESSARY),
                         ligne.prixVenteNouveau() == null ? null : ligne.prixVenteNouveau().setScale(2, RoundingMode.UNNECESSARY),
                         ligne.seuilMinimumNouveau(), ligne.dateExpirationNouvelle(), ligne.typeNouveau(),
-                        CategorieDAO.normaliserSaisie(ligne.categoriesNouvelles())))
+                        CategorieDAO.normaliserSaisie(ligne.categoriesNouvelles()),
+                        ligne.referenceNouveau() == null ? null : ligne.referenceNouveau().trim().toUpperCase(Locale.ROOT)))
                 .toList();
         approvisionnementDAO.creer(utilisateur.getIdUtilisateur(), idFournisseur, normalisees, total);
     }

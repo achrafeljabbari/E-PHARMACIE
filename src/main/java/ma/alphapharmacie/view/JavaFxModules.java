@@ -132,10 +132,11 @@ public final class JavaFxModules {
 
     private Node pageMedicaments() {
         Label status = status();
-        TextField search = searchField("Nom, catégorie, type ou identifiant…");
+        TextField search = searchField("Nom, référence, catégorie, type ou identifiant…");
         TableView<Medicament> table = table(
                 column("ID", m -> m.id()),
                 column("MÉDICAMENT", Medicament::nom),
+                column("RÉFÉRENCE", m -> dash(m.reference())),
                 column("FOURNISSEURS", m -> dash(m.fournisseurs())),
                 column("CATÉGORIES", m -> m.categories().isEmpty() ? "—" : String.join(", ", m.categories())),
                 column("TYPE", m -> m.typeProduit().getLibelle()),
@@ -177,6 +178,7 @@ public final class JavaFxModules {
     private void editerMedicament(Medicament item, Runnable reload, Label status, List<String> categoriesExistantes) {
         Dialog<ButtonType> dialog = dialog(item == null ? "Nouveau médicament" : "Modifier le médicament");
         TextField name = input(item == null ? "" : item.nom());
+        TextField reference = input(item == null ? referenceMedicamentAutomatique() : safe(item.reference()));
         TextArea description = new TextArea(item == null ? "" : safe(item.description()));
         description.setPrefRowCount(3); description.getStyleClass().add("lux-input");
         TextField price = input(item == null ? "" : item.prixVente().toPlainString());
@@ -211,26 +213,29 @@ public final class JavaFxModules {
         });
         GridPane form = formGrid();
         rowFull(form, 0, "Nom", name);
-        rowFull(form, 1, "Description", description);
-        rowFull(form, 2, "Prix (DH)", price);
-        rowFull(form, 3, "Seuil", threshold);
-        rowFull(form, 4, "Date d’expiration", expiry);
-        rowFull(form, 5, "Type", type);
-        rowFull(form, 6, "Catégories", categoryControl);
+        rowFull(form, 1, "Référence obligatoire", reference);
+        rowFull(form, 2, "Description", description);
+        rowFull(form, 3, "Prix (DH)", price);
+        rowFull(form, 4, "Seuil", threshold);
+        rowFull(form, 5, "Date d’expiration", expiry);
+        rowFull(form, 6, "Type", type);
+        rowFull(form, 7, "Catégories", categoryControl);
         Label categoryHint = muted("Sépare plusieurs catégories par une virgule, par exemple : Antalgique, Adulte.");
-        form.add(categoryHint, 0, 7, 2, 1);
+        form.add(categoryHint, 0, 8, 2, 1);
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().getButtonTypes().setAll(ButtonType.OK, ButtonType.CANCEL);
         dialog.setResultConverter(button -> button == ButtonType.OK ? button : null);
         if (dialog.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
-        String nameValue = name.getText(), descriptionValue = description.getText();
+        String nameValue = name.getText(), referenceValue = reference.getText(), descriptionValue = description.getText();
         String priceValue = price.getText(), thresholdValue = threshold.getText();
         String expiryValue = expiry.getValue() == null ? null : expiry.getValue().toString();
         String categoryValue = categories.getText();
         TypeProduit typeValue = type.getValue();
         background(() -> {
-            if (item == null) medicaments.creer(user, nameValue, descriptionValue, priceValue, thresholdValue, expiryValue, typeValue, categoryValue);
-            else medicaments.modifier(user, item.id(), nameValue, descriptionValue, priceValue, thresholdValue, expiryValue, typeValue, categoryValue);
+            if (item == null) medicaments.creer(user, nameValue, descriptionValue, priceValue, thresholdValue,
+                    expiryValue, typeValue, categoryValue, referenceValue);
+            else medicaments.modifier(user, item.id(), referenceValue, nameValue, descriptionValue, priceValue,
+                    thresholdValue, expiryValue, typeValue, categoryValue);
             return null;
         }, ignored -> { setStatus(status, "Médicament enregistré.", false); reload.run(); afterMutation.run(); }, error -> erreur(status, error));
     }
@@ -473,12 +478,13 @@ public final class JavaFxModules {
                     row.product.node().requestFocus(); return;
                 }
                 if (newMedicine) {
-                    if (row.newSalePrice == null || row.newType == null) {
+                    if (row.newReference == null || row.newReference.isBlank()
+                            || row.newSalePrice == null || row.newType == null) {
                         setStatus(formStatus, "Ligne " + row.number.getText()
-                                + " : complète le prix de vente et le type du nouveau médicament.", true); return;
+                                + " : complète la référence, le prix de vente et le type du nouveau médicament.", true); return;
                     }
                     lines.add(new LigneApprovisionnement(0, row.newMedicineName, qty, cost,
-                            row.newSalePrice, row.newThreshold, row.newExpiry, row.newType, row.newCategories));
+                            row.newSalePrice, row.newThreshold, row.newExpiry, row.newType, row.newCategories, row.newReference));
                 } else {
                     Medicament medicine = row.product.getValue();
                     lines.add(new LigneApprovisionnement(medicine.id(), medicine.nom(), qty, cost));
@@ -529,6 +535,7 @@ public final class JavaFxModules {
             String name = product.getSearchText().trim();
             if (name.isBlank()) { notification.accept("Saisis le nom du nouveau médicament."); return; }
             Dialog<ButtonType> formDialog = dialog("Créer une fiche médicament");
+            TextField reference = input(referenceMedicamentAutomatique());
             TextField salePrice = input("");
             TextField threshold = input("5");
             TextField categories = input("");
@@ -536,29 +543,34 @@ public final class JavaFxModules {
             ComboBox<TypeProduit> type = new ComboBox<>(); type.getItems().setAll(TypeProduit.values());
             type.setValue(TypeProduit.PHARMACIE); type.getStyleClass().add("lux-input");
             GridPane fields = formGrid();
-            row(fields, 0, "Nom", input(name)); row(fields, 1, "Prix de vente (DH)", salePrice);
-            HBox expiryType = new HBox(12, champVente("Expiration (facultative)", expiry), champVente("Type", type));
-            HBox.setHgrow(expiryType.getChildren().get(0), Priority.ALWAYS); HBox.setHgrow(expiryType.getChildren().get(1), Priority.ALWAYS);
-            fields.add(expiryType, 0, 1, 2, 1);
-            row(fields, 4, "Seuil minimum", threshold); row(fields, 5, "Catégories", categories);
+            rowFull(fields, 0, "Nom", input(name));
+            rowFull(fields, 1, "Référence obligatoire", reference);
+            rowFull(fields, 2, "Prix de vente (DH)", salePrice);
+            rowFull(fields, 3, "Expiration (facultative)", expiry);
+            rowFull(fields, 4, "Type", type);
+            rowFull(fields, 5, "Seuil minimum", threshold);
+            rowFull(fields, 6, "Catégories", categories);
             Label categoryHint = muted("Une ou plusieurs catégories, séparées par des virgules.");
-            fields.add(categoryHint, 0, 3, 2, 1);
+            fields.add(categoryHint, 0, 7, 2, 1);
             Label explanation = muted("Cette fiche et la commande seront enregistrées ensemble. Le stock sera ajouté à la réception.");
-            explanation.setWrapText(true); fields.add(explanation, 0, 4, 2, 1);
-            formDialog.getDialogPane().setContent(fields); formDialog.getDialogPane().setMinWidth(650);
+            explanation.setWrapText(true); fields.add(explanation, 0, 8, 2, 1);
+            ScrollPane formScroll = new ScrollPane(fields); formScroll.setFitToWidth(true); formScroll.setPrefViewportHeight(520);
+            formScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+            formDialog.getDialogPane().setContent(formScroll); formDialog.getDialogPane().setMinWidth(650);
             formDialog.getDialogPane().getButtonTypes().setAll(ButtonType.OK, ButtonType.CANCEL);
             if (formDialog.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
             BigDecimal parsedSalePrice = decimalValide(salePrice.getText());
             Integer parsedThreshold = quantiteValide(threshold.getText());
-            if (parsedSalePrice == null || parsedThreshold == null || type.getValue() == null) {
-                notification.accept("Nouvelle fiche : renseigne un prix de vente valide, un seuil entier positif et un type."); return;
+            if (reference.getText().isBlank() || parsedSalePrice == null || parsedThreshold == null || type.getValue() == null) {
+                notification.accept("Nouvelle fiche : renseigne une référence, un prix de vente valide, un seuil et un type."); return;
             }
             if (rows.stream().anyMatch(other -> other != row &&
                     (other.newMedicineName != null && other.newMedicineName.equalsIgnoreCase(name)))) {
                 notification.accept("Ce médicament est déjà présent dans une autre ligne."); return;
             }
             product.clear();
-            row.newMedicineName = name; row.newSalePrice = parsedSalePrice; row.newThreshold = parsedThreshold;
+            row.newMedicineName = name; row.newReference = reference.getText().trim();
+            row.newSalePrice = parsedSalePrice; row.newThreshold = parsedThreshold;
             row.newExpiry = expiry.getValue(); row.newType = type.getValue(); row.newCategories = categories.getText();
             createNew.setText("Nouvelle fiche : " + name);
             createNew.setDisable(true);
@@ -669,17 +681,15 @@ public final class JavaFxModules {
         statusColumn.setGraphic(statusHeading);
         statusColumn.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(
                 afficherStatutVente(pendingStatuses.getOrDefault(cell.getValue().id(), cell.getValue().statut()))));
-        statusColumn.setPrefWidth(150); statusColumn.setMinWidth(145); statusColumn.setMaxWidth(160);
+        statusColumn.setPrefWidth(174); statusColumn.setMinWidth(170); statusColumn.setMaxWidth(180);
         statusColumn.setEditable(false);
         statusColumn.setCellFactory(column -> new TableCell<>() {
             private final ComboBox<String> selector = new ComboBox<>();
-            private final Label statusText = new Label();
-            private final HBox statusControl = new HBox(4, statusText, selector);
             private boolean settingValue;
             {
                 selector.getItems().setAll("Validée", "En attente", "Annulée");
                 selector.getStyleClass().add("sale-status-select");
-                selector.setPrefSize(38, 34); selector.setMinSize(38, 34); selector.setMaxSize(38, 34);
+                selector.setPrefSize(158, 36); selector.setMinSize(154, 36); selector.setMaxSize(164, 36);
                 selector.setButtonCell(new ListCell<>() {
                     { getStyleClass().add("sale-status-value"); }
                     @Override protected void updateItem(String item, boolean empty) {
@@ -691,27 +701,20 @@ public final class JavaFxModules {
                     if (settingValue || getTableRow() == null || getTableRow().getItem() == null) return;
                     Vente sale = getTableRow().getItem();
                     String persisted = "En attente".equals(selector.getValue()) ? "En cours" : selector.getValue();
-                    statusText.setText(afficherStatutVente(persisted));
                     if (persisted.equals(sale.statut())) pendingStatuses.remove(sale.id());
                     else pendingStatuses.put(sale.id(), persisted);
                     save.setVisible(!pendingStatuses.isEmpty());
                     save.setManaged(!pendingStatuses.isEmpty());
                 });
-                statusText.getStyleClass().add("sale-status-label");
-                HBox.setHgrow(statusText, Priority.ALWAYS);
-                statusControl.getStyleClass().add("sale-status-shell");
-                statusControl.setAlignment(Pos.CENTER_LEFT);
-                statusControl.setPrefSize(144, 36); statusControl.setMinSize(140, 36); statusControl.setMaxSize(150, 36);
             }
             @Override protected void updateItem(String value, boolean empty) {
                 super.updateItem(value, empty);
                 if (empty || value == null) { setGraphic(null); setText(null); return; }
                 settingValue = true;
-                statusText.setText(value);
                 selector.getSelectionModel().select(value);
                 settingValue = false;
                 setText(null);
-                setGraphic(statusControl);
+                setGraphic(selector);
             }
         });
         table.setEditable(true); table.getColumns().add(statusColumn);
@@ -1319,6 +1322,10 @@ public final class JavaFxModules {
                 .replaceAll("\\p{M}+", "").toLowerCase(java.util.Locale.ROOT).trim();
     }
 
+    private String referenceMedicamentAutomatique() {
+        return "MED-" + java.util.UUID.randomUUID().toString().substring(0, 8).toUpperCase(java.util.Locale.ROOT);
+    }
+
     private void imprimerFacture(Vente vente, List<LigneVente> lignes, Label status) {
         VBox invoice = new VBox(12);
         invoice.setPadding(new Insets(26));
@@ -1627,6 +1634,7 @@ public final class JavaFxModules {
         private final TextField cost;
         private final Button remove;
         private String newMedicineName;
+        private String newReference;
         private BigDecimal newSalePrice;
         private int newThreshold;
         private java.time.LocalDate newExpiry;
