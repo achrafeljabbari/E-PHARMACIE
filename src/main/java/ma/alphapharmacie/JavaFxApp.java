@@ -1097,9 +1097,12 @@ public final class JavaFxApp extends Application {
         amount.getStyleClass().add("metric-value");
         Label status = new Label(sale.statut() + "  ·  " + sale.date());
         status.getStyleClass().add("status-muted");
+        Label validator = new Label("Validée par : " + (sale.utilisateur() == null || sale.utilisateur().isBlank()
+                ? "Identifiant indisponible" : sale.utilisateur()));
+        validator.getStyleClass().add("status-muted");
         HBox top = new HBox(8, reference, growingRegion(), amount);
         top.setAlignment(Pos.CENTER_LEFT);
-        VBox card = new VBox(7, top, detail, status);
+        VBox card = new VBox(7, top, detail, status, validator);
         card.getStyleClass().add("metric-card");
         card.setPadding(new Insets(12, 14, 12, 14));
         return card;

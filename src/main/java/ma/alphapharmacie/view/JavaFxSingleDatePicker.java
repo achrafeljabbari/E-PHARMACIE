@@ -39,6 +39,7 @@ public final class JavaFxSingleDatePicker extends HBox {
         setAlignment(Pos.CENTER_LEFT);
         display.getStyleClass().add("range-date-value");
         display.setText(value == null ? "Choisir une date" : FORMAT.format(value));
+        display.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(display, Priority.ALWAYS);
         open.setGraphic(Icones.creer(Icones.CALENDRIER, 19, "range-calendar-icon"));
         open.getStyleClass().add("range-calendar-button");

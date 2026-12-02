@@ -673,11 +673,13 @@ public final class JavaFxModules {
         statusColumn.setEditable(false);
         statusColumn.setCellFactory(column -> new TableCell<>() {
             private final ComboBox<String> selector = new ComboBox<>();
+            private final Label statusText = new Label();
+            private final HBox statusControl = new HBox(4, statusText, selector);
             private boolean settingValue;
             {
                 selector.getItems().setAll("Validée", "En attente", "Annulée");
                 selector.getStyleClass().add("sale-status-select");
-                selector.setPrefSize(132, 36); selector.setMinSize(126, 36); selector.setMaxSize(142, 36);
+                selector.setPrefSize(38, 34); selector.setMinSize(38, 34); selector.setMaxSize(38, 34);
                 selector.setButtonCell(new ListCell<>() {
                     { getStyleClass().add("sale-status-value"); }
                     @Override protected void updateItem(String item, boolean empty) {
@@ -689,25 +691,32 @@ public final class JavaFxModules {
                     if (settingValue || getTableRow() == null || getTableRow().getItem() == null) return;
                     Vente sale = getTableRow().getItem();
                     String persisted = "En attente".equals(selector.getValue()) ? "En cours" : selector.getValue();
+                    statusText.setText(afficherStatutVente(persisted));
                     if (persisted.equals(sale.statut())) pendingStatuses.remove(sale.id());
                     else pendingStatuses.put(sale.id(), persisted);
                     save.setVisible(!pendingStatuses.isEmpty());
                     save.setManaged(!pendingStatuses.isEmpty());
                 });
+                statusText.getStyleClass().add("sale-status-label");
+                HBox.setHgrow(statusText, Priority.ALWAYS);
+                statusControl.getStyleClass().add("sale-status-shell");
+                statusControl.setAlignment(Pos.CENTER_LEFT);
+                statusControl.setPrefSize(144, 36); statusControl.setMinSize(140, 36); statusControl.setMaxSize(150, 36);
             }
             @Override protected void updateItem(String value, boolean empty) {
                 super.updateItem(value, empty);
                 if (empty || value == null) { setGraphic(null); setText(null); return; }
                 settingValue = true;
-                selector.setValue(value);
+                statusText.setText(value);
+                selector.getSelectionModel().select(value);
                 settingValue = false;
                 setText(null);
-                setGraphic(selector);
+                setGraphic(statusControl);
             }
         });
         table.setEditable(true); table.getColumns().add(statusColumn);
         if (user.getRole() == Role.ADMIN) {
-            table.getColumns().add(creerColonne(column("VALIDÉE PAR (LOGIN)", Vente::loginUtilisateur)));
+            table.getColumns().add(creerColonne(column("VALIDÉE PAR", Vente::loginUtilisateur)));
         }
         Button add = primaryAvecIcone("Nouvelle vente", Icones.NOUVELLE_VENTE);
         Button print = secondaryAvecIcone("Imprimer la facture", Icones.IMPRIMER);
