@@ -1,6 +1,13 @@
+# Fichiers locaux à ne pas versionner
+/alpha-pharmacie/src/main/resources/db.properties
+/alpha-pharmacie/target/
 /target/
-/tmp/
-/src/main/resources/db.properties
-/.idea/
-/.vscode/
+.idea/
+.vscode/
 *.log
+.DS_Store
+Thumbs.db
+
+# Fichiers temporaires créés par Microsoft Office
+~$*
+~WRL*.tmp
